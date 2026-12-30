@@ -6,6 +6,7 @@ import { db, patch, set } from '../store.js';
 import { cardFor, countsLine, dealTurn, defenseTurn, hintTurn, isPaused, timeLeft, voteTurn } from '../core/game.js';
 import { t } from '../core/lang.js';
 import { clean, hintProblem, HINT_PROBLEMS } from '../core/words.js';
+import { explain } from '../core/forklar.js';
 import { abortLocal, play, startLocal } from '../local.js';
 import { LocalPeople } from './vert.js';
 
@@ -38,9 +39,9 @@ export function Timer({ clock, idle, onZero }) {
 export const localClock = t => t ? { total: t.total, paused: isPaused(t), left: now => timeLeft(t, now) } : null;
 
 /* ---------- privat kort ---------- */
-// Rollen står øverst og er det største på kortet. Så kommer ordet, og nederst en kort forklaring.
+// Rollen står øverst og er det største på kortet. Så kommer ordet med en enkel forklaring, og nederst hva rollen gjør.
 export function CardFace({ card }) {
-  const word = (w, max) => html`<div class="word" style=${{ '--ws': wordSize(w, max) }}>${w}</div>`;
+  const word = (w, max) => { const hva = explain(w, card.sprak); return html`<div class="word" style=${{ '--ws': wordSize(w, max) }}>${w}</div>${hva && html`<p class="hva">${hva}</p>`}`; };
   return html`<div class=${cx('face-up', !card.role && 'unsure')} style=${{ '--rc': card.role ? `var(--r-${card.role})` : 'var(--accent)' }}>
     <header><span class="badge">${card.role ? html`<${RoleIcon} role=${card.role} size="30" />` : '?'}</span>
       <div class="who"><span class="mono">${card.role ? t`Du er` : t`Er du`}</span><h2 style=${{ '--n': Math.max(...card.label.split(/[ ]+/).map(w => w.length), card.role ? card.label.length : 0) * 0.62, '--max': card.role ? '2.7rem' : '1.9rem' }}>${card.label}</h2></div></header>

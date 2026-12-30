@@ -10,6 +10,7 @@ import { Online, probe } from './ui/online.js';
 import { askLang, db as saved, persistent } from './store.js';
 import { t } from './core/lang.js';
 import { startInstall } from './install.js';
+import { startOmstart, wasRestarted } from './omstart.js';
 
 const SCREENS = { hjem: Home, regler: How, premium: Premium, spillere: Players, oppsett: Setup, modus: Modes, pakker: Packs, valg: Options, spill: Local, resultat: Result, karing: Champion, ord: WordsHome, pakke: Pack, historikk: History, innstillinger: Settings, nett: Online };
 
@@ -22,6 +23,7 @@ function App() {
     const invited = () => probe().then(ok => { setOnline(ok); const c = code(); if (ok && (c || db.net)) { if (!db.net || nav.top.name !== 'nett') nav.go('nett', { code: c }); } else if (c) toast(t`Får ikke kontakt med spillserveren. Åpne lenken på nytt om litt.`); });
     const changed = () => { if (code()) invited(); }; // Lenken til et rom kan åpnes mens spillet alt er fremme.
     invited(); addEventListener('hashchange', changed);
+    if (wasRestarted()) toast(t`Spillet er oppdatert.`);
     if (!persistent) toast(t`Lagring er sperret her. Partiet lever til du lukker siden.`);
     return () => removeEventListener('hashchange', changed);
   }, [!db.lang]);
@@ -39,5 +41,5 @@ addEventListener('focusin', e => { if (e.target.matches('input,textarea')) setTi
 // En app blir ofte liggende åpen i bakgrunnen når man går ut av den. Går man ut fra forsiden, velges språket på nytt. Et parti eller et rom blir aldri avbrutt.
 const asApp = () => !!globalThis.DekkordApp || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 document.addEventListener('visibilitychange', () => { if (document.hidden && asApp() && nav.stack.length === 1 && nav.top.name === 'hjem' && !saved.net) askLang(); });
-startNav(); startInstall(); applySettings();
+startNav(); startInstall(); applySettings(); startOmstart();
 render(html`<${App} />`, document.getElementById('app'));

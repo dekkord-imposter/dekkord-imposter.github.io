@@ -1,4 +1,5 @@
 // Spillserveren uten eget minne. DEKKORD_LAGER kan peke på en modul som gir en ekte database i stedet for minnet.
+import { createHash } from 'node:crypto';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startSky } from './skyserver.js';
@@ -28,7 +29,7 @@ async function room(srv, names, rules = {}, fixture = FIX) {
 async function hints(g) { const order = (await g.host.phase('hint')).game.order; for (const id of order) { const c = g.all.find(x => x.id === id); await c.phase('hint'); assert.ok((await c.act('next')).ok); } }
 
 test('status, ukjente rom og CORS', async () => {
-  assert.deepEqual(await (await fetch(s.url + 'fn/api/status')).json(), { dekkord: 1, sky: 1 });
+  assert.deepEqual(await (await fetch(s.url + 'fn/api/status')).json(), { dekkord: 1, sky: 1, omstart: 0 });
   const o = await fetch(s.url + 'fn/api/rooms', { method: 'OPTIONS' }); assert.equal(o.status, 204); assert.equal(o.headers.get('access-control-allow-origin'), '*'); assert.match(o.headers.get('access-control-allow-headers'), /authorization/);
   assert.equal((await post(s, 'rooms/ZZZZZ/join', { name: 'Ola' })).error, 'kode'); assert.equal((await post(s, 'rooms/ZZZZZ/look', {}, 'a'.repeat(48))).error, 'kode'); assert.equal((await post(s, 'tull')).status, 404); assert.equal((await post(s, 'rooms', { name: '' })).error, 'navn');
   const a = await new Client(s, 'Olav').enter(); assert.equal((await post(s, `rooms/${a.code}/look`, {}, 'b'.repeat(48))).status, 401); assert.equal((await post(s, `rooms/${a.code}/look`)).status, 401); assert.equal((await post(s, `rooms/${a.code.toLowerCase()}/join`, { name: 'olav' })).error, 'opptatt');
@@ -72,4 +73,16 @@ test('rommet slettes når den siste går, og den som går, er ute', async () => 
 
 test('for mange nye rom fra samme adresse stoppes', async () => {
   const own = await startSky({ lager: undefined }); try { const r = await Promise.all(Array.from({ length: 24 }, () => post(own, 'rooms', { name: 'Olav' }))); assert.equal(r.filter(x => x.status === 201).length, 20); assert.equal(r.filter(x => x.status === 429).length, 4); } finally { own.stop(); }
+});
+
+test('moderatoren: bare riktig kode kan starte spillet på nytt for alle', async () => {
+  const kode = 'ABCDE23456FGHJK78942', own = await startSky(), mod = (type, k = kode) => fetch(own.url + 'fn/api/mod?l=nb', { method: 'POST', headers: { 'content-type': 'application/json', ...(k && { authorization: 'Bearer ' + k }) }, body: JSON.stringify({ type }) }).then(async r => ({ status: r.status, ...await r.json() })), status = async () => (await (await fetch(own.url + 'fn/api/status')).json()).omstart;
+  try {
+    assert.equal((await mod('omstart')).status, 401, 'uten kode i databasen slipper ingen inn'); assert.equal(await status(), 0);
+    own.lager.styring.kode = createHash('sha256').update('mod:' + kode).digest('hex'); await new Client(own, 'Olav').enter();
+    const a = await mod('status'); assert.deepEqual(a, { status: 200, omstart: 0, rom: 1, spillere: 1 }); assert.equal(await status(), 0, 'å se på tallene starter ingenting');
+    const b = await mod('omstart'), c = await mod('omstart'); assert.ok(b.omstart > 0 && c.omstart > b.omstart); assert.equal(await status(), c.omstart);
+    for (const k of ['ABCDE23456FGHJK78943', 'KORT', '', null]) { const r = await mod('omstart', k); assert.equal(r.status, 401); assert.equal(r.message, 'Koden stemmer ikke.'); } assert.equal(await status(), c.omstart);
+    const many = []; for (let i = 0; i < 8; i++) many.push((await mod('omstart', 'FEIL'.repeat(5))).status); assert.equal(many.at(-1), 429, 'gjetting stoppes'); assert.equal(await status(), c.omstart); assert.ok(!JSON.stringify(own.lager.styring).includes(kode));
+  } finally { own.stop(); }
 });

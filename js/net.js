@@ -6,12 +6,12 @@ import { lang, t } from './core/lang.js';
 
 const remote = () => !!document.querySelector('meta[name=dekkord-server]')?.content?.trim();
 const base = () => { const m = document.querySelector('meta[name=dekkord-server]')?.content?.trim(); return m ? m.replace(/\/*$/, '/') : new URL('.', location.href.split('#')[0]).href; };
-export const net = { view: null, state: 'av', lan: null, sky: false, at: 0, onGame: null, onGone: null, onNews: null };
+export const net = { view: null, state: 'av', lan: null, sky: false, at: 0, onGame: null, onGone: null, onNews: null, onStatus: null };
 let ctrl = null, run = 0, tries = 0, timer, lastByte = 0, stop = () => {};
 
 export async function probe() {
   if (!location.protocol.startsWith('http')) return false;
-  try { const r = await fetch(base() + 'api/status', { signal: AbortSignal.timeout(remote() ? 9000 : 4000), cache: 'no-store' }); if (!r.ok) return false; const j = await r.json(); net.lan = j.lan ?? null; net.sky = !!j.sky; return j.dekkord === 1; } catch { return false; }
+  try { const r = await fetch(base() + 'api/status', { signal: AbortSignal.timeout(remote() ? 9000 : 4000), cache: 'no-store' }); if (!r.ok) return false; const j = await r.json(); net.lan = j.lan ?? null; net.sky = !!j.sky; net.onStatus?.(j); return j.dekkord === 1; } catch { return false; }
 }
 async function call(path, body, token) {
   let r;
@@ -89,7 +89,7 @@ function take(v) {
   if (net.view && v.code === net.view.code && v.seq < net.view.seq) return; // Et eldre svar som kom sent frem.
   const was = net.view; tries = 0; net.state = 'pa'; net.at = Date.now(); net.view = v;
   if (was && was.code === v.code) net.onNews?.(v, was);
-  if (v.rec) keep(v.rec);
+  if (v.rec) { v.rec.sprak ??= v.sprak; keep(v.rec); }
   if (v.status !== 'lobby' && v.me.playing) net.onGame?.();
   notify();
 }

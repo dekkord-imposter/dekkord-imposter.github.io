@@ -4,7 +4,7 @@ export const BANK_EN = `dyr:Animals|Dog/Cat|Horse/Cow|Elephant/Giraffe|Moose/Rei
 havet:The ocean|Shark/Crab|Octopus/Jellyfish|Sea turtle/Coral|Seal/Walrus|Dolphin/Orca|Seahorse/Starfish|Lobster/Crayfish|Cod/Haddock|Salmon/Trout|Mussel/Oyster
 blomster-og-planter:Flowers and plants|Cactus/Palm tree|Rose/Sunflower|Dandelion/Bamboo|Lily/Tulip|Oak/Pine|Maple/Birch|Moss/Algae|Fern/Ivy|Daisy/Chamomile|Spruce/Fir
 natur:Nature|Mountain/Beach|Desert/Rainforest|Forest/Island|Lake/River|Volcano/Glacier|Hill/Cliff|Valley/Canyon|Waterfall/Rapids|Swamp/Marsh|Bay/Cove
-vaer:Weather|Sun/Rain|Wind/Snow|Rainbow/Heat wave|Thunder/Lightning|Fog/Cloud|Icicle/Snowflake|Hail/Sleet|Storm/Hurricane|Dew/Frost|Drizzle/Shower
+vaer:Weather|Sun/Rain|Wind/Snow|Rainbow/Heat wave|Thunder/Lightning|Fog/Cloud|Icicle/Snowflake|Hail/Sleet|Storm/Hurricane|Dew/Frost|Drizzle/Rain shower
 middag:Dinner|Pizza/Taco|Burger/Sushi|Soup/Steak|Lasagna/Spaghetti|Hot dog/Meatball|Fish sticks/Chicken nuggets|Wrap/Burrito|Spring roll/Dumpling|Kebab/Gyros|Stew/Casserole
 snacks-og-sott:Snacks and sweets|Chips/Chocolate|Ice cream/Popcorn|Cookie/Chewing gum|Gummy bears/Licorice|Waffle/Pancake|Lollipop/Cotton candy|Muffin/Cupcake|Sorbet/Popsicle|Brownie/Chocolate cake|Toffee/Caramel
 drikke:Drinks|Coffee/Milk|Soda/Tea|Water/Energy drink|Lemonade/Juice|Hot chocolate/Milkshake|Cola/Root beer|Smoothie/Slushie|Iced tea/Iced coffee|Latte/Cappuccino|Tonic water/Sparkling water

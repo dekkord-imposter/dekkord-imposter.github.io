@@ -7,9 +7,10 @@ import { createSky } from '../server/sky.js';
 
 const copy = x => x == null ? null : JSON.parse(JSON.stringify(x)), wait = () => new Promise(r => setTimeout(r, Math.random() * 4)); // Som et ekte kall: tar litt tid og kan flettes med andre.
 export function memory() {
-  const rom = new Map(), forsok = new Map();
+  const rom = new Map(), forsok = new Map(), styring = { kode: null, omstart: 0 };
   return {
-    rom, klar: async () => true, tid: async () => Date.now(),
+    rom, styring, tid: async () => Date.now(), omstart: async () => styring.omstart,
+    async mod(kode, start) { await wait(); if (!styring.kode || kode !== styring.kode) return null; if (start) styring.omstart = Math.max(Date.now(), styring.omstart + 1); return { omstart: styring.omstart, rom: rom.size, spillere: [...rom.values()].reduce((n, r) => n + r.hot.members.length, 0) }; },
     async forsok(k, max, sek) { const f = forsok.get(k), now = Date.now(); if (!f || f.til < now) { forsok.set(k, { n: 1, til: now + sek * 1000 }); return 1 <= max; } return ++f.n <= max; },
     async ny(kode, hot, cold, hash, maks) { await wait(); if (rom.size >= maks) return 'fullt'; if (rom.has(kode)) return 'finnes'; rom.set(kode, { v: 1, hot: copy(hot), cold: copy(cold), seen: { [hash]: Date.now() } }); return 'ok'; },
     async se(kode, hash, cold) { await wait(); const r = rom.get(kode); if (!r) return null; if (r.hot.members.some(m => m.tokenHash === hash)) r.seen[hash] = Date.now(); const out = copy({ v: r.v, hot: r.hot, seen: r.seen, now: Date.now(), cold: cold ? r.cold : null }); await wait(); return out; },
@@ -31,8 +32,9 @@ export async function startSky({ port = 0, lager = memory(), linje = true, ...op
       res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());
     }
     try {
-      const file = path === '/' ? '/spill.html' : path; if (file.includes('..')) throw 0; let data = await readFile(new URL('..' + file, import.meta.url));
+      const file = path === '/' ? '/spill.html' : path.replace(/\/$/, '/index.html'); if (file.includes('..')) throw 0; let data = await readFile(new URL('..' + file, import.meta.url));
       if (file === '/spill.html') data = String(data).replace(/(name="dekkord-server" content=")[^"]*/, `$1${base}fn/`);
+      if (server.endre) data = server.endre(file, data);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); res.end(data);
     } catch { res.writeHead(404); res.end(); }
   });

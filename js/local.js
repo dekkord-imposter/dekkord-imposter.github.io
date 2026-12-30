@@ -96,7 +96,7 @@ export function play(type, extra = {}) {
 }
 
 function finish(game, live) {
-  const rec = makeRecord(game, { groupId: live.groupId, seriesId: live.seriesId });
+  const rec = { ...makeRecord(game, { groupId: live.groupId, seriesId: live.seriesId }), sprak: lang() };
   const stopped = rec.winner === 'ingen'; if (!stopped) set('history', addRecord(db.history, rec)); // Et parti som måtte stoppe, teller ikke.
   if (live.seriesId && db.series?.id === live.seriesId) set('series', countGame(db.series, game));
   set('live', null); // Det midlertidige partiet tømmes. Bare avtalt historikk blir igjen.

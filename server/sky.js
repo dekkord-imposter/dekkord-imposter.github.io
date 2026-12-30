@@ -41,7 +41,13 @@ export function createSky({ lager, ring = () => {}, linje = null, salt = '', all
   const enter = (room, name, token, l) => { const m = room.join({ name: String(name ?? ''), tokenHash: token, lang: l }); room.connect(m.id); return { id: m.id }; };
 
   async function api(req, path, ip, l) {
-    if (path === 'status' && req.method === 'GET') { if (!await lager.klar()) throw new RoomError('nede', 'Spillserveren er ikke klar.', 503); return json(200, { dekkord: 1, sky: 1 }); }
+    // omstart: når moderatoren sist startet spillet på nytt for alle. Mobilene ser etter om tallet har økt.
+    if (path === 'status' && req.method === 'GET') { const omstart = await lager.omstart(); if (omstart == null) throw new RoomError('nede', 'Spillserveren er ikke klar.', 503); return json(200, { dekkord: 1, sky: 1, omstart }); }
+    if (path === 'mod' && req.method === 'POST') {
+      const kode = /^Bearer ([A-Z0-9]{16,64})$/.exec(req.headers.get('authorization') ?? '')?.[1], b = await body(req, 1024); calm('mod' + ip, 60, 60000);
+      const r = kode ? await lager.mod(await hash('mod:' + kode), b.type === 'omstart') : null; if (r) return json(200, r);
+      await limit('mod', ip, 10, 600); throw new RoomError('kode', 'Koden stemmer ikke.', 401);
+    }
     const [, code, what] = /^rooms(?:\/([A-Za-z0-9]{5})\/(join|look|do))?$/.exec(path) ?? [null, null, 'ukjent'];
     if (what === 'ukjent') throw new RoomError('sti', 'Fant ikke siden.', 404);
     if (req.method !== 'POST') throw new RoomError('metode', 'Metoden støttes ikke.', 405);

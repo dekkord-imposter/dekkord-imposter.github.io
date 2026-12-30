@@ -50,6 +50,12 @@ Du kan også kjøre `server/server.js` selv på en maskin med offentlig `https`-
 - Den som er tatt ut, får ikke kort igjen før hen trykker på «Jeg er tilbake».
 - På én mobil ligger «Endre navn» og «Ta ut av partiet» under «Spillere» i spillmenyen.
 
+**Moderatorpanelet** ligger på `/moderator/`. Derfra kan den som har koden, starte spillet på nytt hos alle når det er kommet en ny versjon.
+
+- Alle som har spillet åpent, ser etter beskjeden én gang i minuttet. De henter den nye versjonen og kommer tilbake til partiet eller rommet sitt.
+- Databasen har bare et avtrykk av koden, i `dekkord_styring`. Avtrykket er SHA-256 av `mod:` og koden uten bindestreker.
+- `node server/server.js` har ikke noe moderatorpanel.
+
 ## Nettsiden
 
 `index.html` er nettsiden om spillet, og `spill.html` er selve spillet. Spillserveren åpner spillet direkte. Uten nett viser begge adressene spillet.
@@ -64,6 +70,7 @@ Språket velges hver gang nettsiden eller spillet åpnes. Valget ligger i `sessi
 
 - Teksten i koden er norsk og skrives som t`…`. `js/core/en.js` har den engelske teksten til hver av dem. Mangler en tekst, feiler `npm test`.
 - `js/core/wordbank.js` og `js/core/wordbank.en.js` har ordene. De engelske parene er egne par, ikke oversettelser.
+- `js/core/forklar.nb.js` og `js/core/forklar.en.js` har én enkel forklaring per ord. Et nytt ord må få en forklaring som ikke nevner det andre ordet i paret. `npm test` sier fra om noe mangler.
 - Egne ordpakker hører til språket de ble laget på.
 - På nett får hver spiller sitt eget språk. Ordene følger språket til verten.
 - `en/index.html` lages av `npm run build` fra `index.html`. Den engelske teksten står i `tools/side-en.mjs`.

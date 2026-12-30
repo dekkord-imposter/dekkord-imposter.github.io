@@ -2,6 +2,7 @@ import { html, useState, useEffect, useRef, Button, IconButton, Sheet, Screen, c
 import { Icon, Avatar, Burst, CardBack, Mark, Star, RoleIcon } from './art.js';
 import { RoleChip } from './setup.js';
 import { HintList, wordSize } from './play.js';
+import { explain } from '../core/forklar.js';
 import { db, set } from '../store.js';
 import { modeById, ROLES } from '../core/rules.js';
 import { t } from '../core/lang.js';
@@ -24,7 +25,7 @@ export function headline(r) {
 
 export function Words({ r, still }) {
   if (!r.civ) return html`<div class="words one"><div class="rcard"><${CardBack} /><div><${Mark} size="48" color="var(--r-mrwhite)" eyes="var(--flate)" /><b>${t`Tullerunde`}</b></div></div></div>`;
-  const card = (label, word, role) => html`<div class="rcard">${!still && html`<${CardBack} />`}<div><${Mark} size="46" color=${`var(--r-${role})`} eyes="var(--flate)" /><span class="mono" style=${{ color: `var(--r-${role})` }}>${label}</span><div class="cq"><div class="word" style=${{ '--ws': wordSize(word, 1.7, 0.95) }}>${word}</div></div></div></div>`;
+  const card = (label, word, role) => { const hva = explain(word, r.sprak); return html`<div class="rcard">${!still && html`<${CardBack} />`}<div><${Mark} size="46" color=${`var(--r-${role})`} eyes="var(--flate)" /><span class="mono" style=${{ color: `var(--r-${role})` }}>${label}</span><div class="cq"><div class="word" style=${{ '--ws': wordSize(word, 1.7, 0.95) }}>${word}</div></div>${hva && html`<p class="hva">${hva}</p>`}</div></div>`; };
   return html`<div class=${cx('words', !r.alt && 'one', r.alt && Math.max(...[r.civ, r.alt].flatMap(w => w.split(/[\s-]+/)).map(w => w.length)) > 13 && 'tall')}>${card(r.alt ? t`Sivile` : t`Ordet`, r.civ, 'sivil')}${r.alt && card('Imposter', r.alt, 'imposter')}</div>`;
 }
 

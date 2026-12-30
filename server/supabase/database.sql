@@ -63,6 +63,26 @@ revoke execute on function public.dekkord_tid(), public.dekkord_forsok(text, int
 grant execute on function public.dekkord_tid(), public.dekkord_forsok(text, int, int), public.dekkord_rydd(), public.dekkord_ny(text, jsonb, jsonb, text, int),
   public.dekkord_se(text, text, boolean), public.dekkord_lagre(text, bigint, jsonb, jsonb, text), public.dekkord_slett(text, bigint) to service_role;
 
+-- Moderatoren. Bare avtrykket av koden ligger her. omstart: når spillet sist ble startet på nytt for alle.
+create table public.dekkord_styring (en boolean primary key default true check (en), kode text, omstart bigint not null default 0);
+insert into public.dekkord_styring default values;
+alter table public.dekkord_styring enable row level security;
+revoke all on public.dekkord_styring from public, anon, authenticated;
+grant select, update on public.dekkord_styring to service_role;
+
+create function public.dekkord_omstart() returns bigint language sql stable set search_path = '' as $$ select omstart from public.dekkord_styring $$;
+
+create function public.dekkord_mod(p_kode text, p_start boolean) returns jsonb language plpgsql set search_path = '' as $$
+declare s public.dekkord_styring;
+begin
+  select * into s from public.dekkord_styring t where t.kode = p_kode; if not found then return null; end if;
+  if p_start then update public.dekkord_styring t set omstart = greatest(public.dekkord_tid(), t.omstart + 1) where t.kode = p_kode returning * into s; end if;
+  return (select jsonb_build_object('omstart', s.omstart, 'rom', count(*), 'spillere', coalesce(sum(jsonb_array_length(r.hot -> 'members')), 0)) from public.dekkord_rom r where r.brukt > now() - interval '2 minutes');
+end $$;
+
+revoke execute on function public.dekkord_omstart(), public.dekkord_mod(text, boolean) from public, anon, authenticated;
+grant execute on function public.dekkord_omstart(), public.dekkord_mod(text, boolean) to service_role;
+
 -- Rydder også når ingen lager nye rom, så navn ikke blir liggende.
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('dekkord-rydd', '*/10 * * * *', $$ select public.dekkord_rydd() $$);

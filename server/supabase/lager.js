@@ -10,7 +10,7 @@ export function createHandler(env, { wait = p => p } = {}) {
     if (!r.ok) throw Object.assign(new Error(name), { name: 'Databasefeil', sted: `${name} ${r.status}` }); return r.json();
   };
   const lager = {
-    klar: () => rpc('tid').then(t => t > 0, () => false), tid: () => rpc('tid'),
+    tid: () => rpc('tid'), omstart: () => rpc('omstart').catch(() => null), mod: (p_kode, p_start) => rpc('mod', { p_kode, p_start }),
     forsok: (p_nokkel, p_maks, p_sek) => rpc('forsok', { p_nokkel, p_maks, p_sek }),
     ny: (p_kode, p_hot, p_cold, p_hash, p_maks) => rpc('ny', { p_kode, p_hot, p_cold, p_hash, p_maks }),
     se: (p_kode, p_hash, p_cold) => rpc('se', { p_kode, p_hash, p_cold }),

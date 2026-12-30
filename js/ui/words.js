@@ -5,6 +5,7 @@ import { db, set } from '../store.js';
 import { lang, t } from '../core/lang.js';
 import { LEVELS, checkItem, clean, exportPacks, levelName, makeItem, norm, parseImport, MAX_WORD } from '../core/words.js';
 import { catalog, inThisLang } from '../local.js';
+import { explain } from '../core/forklar.js';
 import { newId } from '../core/rng.js';
 import { saveFile } from './share.js';
 
@@ -72,7 +73,9 @@ function EditItem({ p, item, onClose }) {
     onClose();
   };
   const off = () => { if (p.builtin) set('edits', { ...db.edits, [item.id]: { ...db.edits[item.id], off: !item.off } }); else { const before = db.custom; savePack({ ...db.custom.find(x => x.id === p.id), items: p.items.filter(i => i.id !== item.id) }); toast(t`Fjernet.`, { name: t`Angre`, do: () => set('custom', before) }); } onClose(); };
+  const facts = [item.a, item.b].map(w => [w, explain(w)]).filter(([, e]) => e);
   return html`<${Sheet} title=${pair ? `${item.a} / ${item.b}` : item.a} onClose=${onClose} foot=${html`<${Button} onClick=${save}>${t`Lagre`}<//><${Button} kind="quiet" onClick=${off}>${p.builtin ? (item.off ? t`Ta med i spillet igjen` : t`Ta ut av spillet`) : t`Slett`}<//>`}>
+    ${facts.length > 0 && html`<dl class="fakta">${facts.map(([w, e]) => html`<div><dt>${w}</dt><dd>${e}</dd></div>`)}</dl>`}
     ${!p.builtin && html`<label class="lbl" for="ea">${pair ? t`Første ord` : t`Ordet`}</label><input id="ea" class="field" maxlength=${MAX_WORD} value=${a} onInput=${e => setA(e.target.value)} />${pair && html`<label class="lbl" for="eb" style="margin-top:16px">${t`Andre ord`}</label><input id="eb" class="field" maxlength=${MAX_WORD} value=${b} onInput=${e => setB(e.target.value)} />`}${err && html`<p class="err" style="margin:8px 0 0">${err}</p>`}`}
     <h3 class="sec">${t`Nivå`}</h3><div class="levels">${LEVELS.map(l => html`<button type="button" class=${cx('chip', level === l.id && 'on')} aria-pressed=${level === l.id ? 'true' : 'false'} onClick=${() => setLevel(l.id)}>${l.name}</button>`)}</div>
     <h3 class="sec">${t`Andre godkjente svar`}</h3><p class="note" style="margin-bottom:12px">${t`Mr. White må ellers treffe ordet nøyaktig. Skriv for eksempel bøyninger, med komma mellom.`}</p>
