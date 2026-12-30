@@ -1,13 +1,16 @@
 // Styrer partier på én mobil: starter, lagrer, avslutter og teller.
 import { db, set, patch, saveGroup } from './store.js';
 import { act, createGame, GameError, planGame, remember } from './core/game.js';
+import { lang, t } from './core/lang.js';
 import { eitherBad, modeById, needsPair, resolveCounts, setupProblem } from './core/rules.js';
 import { buildCatalog, drawEach, drawWord, packIds, pool, reshuffle } from './core/words.js';
 import { addRecord, countGame, jokeIsNext, makeRecord, newSeries, seriesDone } from './core/evening.js';
 import { newId, random } from './core/rng.js';
 import { lockTaps, nav, sound, toast, buzz } from './ui/lib.js';
 
-export const catalog = () => buildCatalog({ custom: db.custom, edits: db.edits });
+// Egne pakker hører til språket de ble laget på, så et engelsk parti aldri får norske ord.
+export const inThisLang = p => (p.lang ?? 'nb') === lang();
+export const catalog = () => buildCatalog({ custom: db.custom.filter(inThisLang), edits: db.edits });
 export const groupKey = () => db.draft.groupId ?? 'uten';
 export const usedWords = () => db.used[groupKey()] ?? [];
 
@@ -25,8 +28,8 @@ export function startProblem(rules, n) {
   if (why) return { why, fix: n < modeById(rules.mode).min ? 'spillere' : 'modus' };
   if (modeById(rules.mode).joke) return null;
   const w = wordStatus(rules, n);
-  if (!w.packs) return { why: 'Ingen ordpakker er valgt.', fix: 'pakker' };
-  if (!w.total) return { why: rules.levels.length ? 'Utvalget har ingen ord på dette nivået.' : 'Velg minst ett nivå.', fix: 'pakker' };
+  if (!w.packs) return { why: t`Ingen ordpakker er valgt.`, fix: 'pakker' };
+  if (!w.total) return { why: rules.levels.length ? t`Utvalget har ingen ord på dette nivået.` : t`Velg minst ett nivå.`, fix: 'pakker' };
   return null;
 }
 export const activeSeries = () => {

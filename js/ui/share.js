@@ -1,5 +1,6 @@
 // Delekort og filer. Ingenting sendes noe sted av seg selv.
 import { toast } from './lib.js';
+import { t } from '../core/lang.js';
 
 const token = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function lines(c, text, width) {
@@ -34,7 +35,7 @@ export async function drawShareCard({ quote, why, word, name }) {
   c.fillStyle = token('--body'); y -= 6;
   if (name) { c.font = '700 40px "DM Sans", sans-serif'; c.fillText(name, W / 2, y); y += 62; }
   if (w2.length) { c.font = '500 40px "DM Sans", sans-serif'; y += 14; for (const l of w2) { c.fillText(l, W / 2, y); y += 54; } }
-  if (word) { y += 34; c.font = '500 34px "DM Sans", sans-serif'; c.fillText('Ordet var', W / 2, y); y += 62; c.fillStyle = token('--head'); let ws = 56; do c.font = `700 ${ws}px "Atkinson Next", Verdana, sans-serif`; while (c.measureText(word).width > 680 && --ws > 20); c.fillText(word, W / 2, y); }
+  if (word) { y += 34; c.font = '500 34px "DM Sans", sans-serif'; c.fillText(t`Ordet var`, W / 2, y); y += 62; c.fillStyle = token('--head'); let ws = 56; do c.font = `700 ${ws}px "Atkinson Next", Verdana, sans-serif`; while (c.measureText(word).width > 680 && --ws > 20); c.fillText(word, W / 2, y); }
   c.fillStyle = ink; c.font = '700 54px "Space Grotesk", sans-serif'; c.fillText('DEKKORD', W / 2, 1180); c.restore();
   return new Promise(r => cv.toBlob(r, 'image/png'));
 }
@@ -51,7 +52,7 @@ export async function saveFile(name, blob) {
   if (globalThis.DekkordApp) return android(name, blob);
   if (globalThis.claude?.use) {
     try { const d = await Promise.race([globalThis.claude.use('downloads'), new Promise(r => setTimeout(r, 2500, null))]); if (d) { await d.save({ filename: name, data: blob }); return true; } } catch { return false; }
-    toast('Nedlasting er sperret her. Hold på bildet, eller bruk «Kopier».'); return false;
+    toast(t`Nedlasting er sperret her. Hold på bildet, eller bruk «Kopier».`); return false;
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
 }

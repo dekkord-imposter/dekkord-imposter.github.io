@@ -1,6 +1,7 @@
 // Små byggeklosser som alle skjermene deler.
 import { html, render, h, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
 import { db, subscribe } from '../store.js';
+import { lang, t } from '../core/lang.js';
 export { html, render, h, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback };
 
 export const useStore = () => { const [, f] = useState(0); useEffect(() => subscribe(() => f(n => n + 1)), []); return db; };
@@ -105,16 +106,16 @@ let toastSet, askSet;
 export const toast = (text, action) => toastSet?.({ text, action, id: Math.random() });
 export const ask = opts => new Promise(done => askSet?.({ ...opts, done }));
 export function Overlays() {
-  const [t, setT] = useState(null), [a, setA] = useState(null);
+  const [ord, setT] = useState(null), [a, setA] = useState(null);
   toastSet = setT; askSet = setA;
-  useEffect(() => { if (!t) return; const id = setTimeout(() => setT(null), t.action ? 6000 : 3200); return () => clearTimeout(id); }, [t]);
+  useEffect(() => { if (!ord) return; const id = setTimeout(() => setT(null), ord.action ? 6000 : 3200); return () => clearTimeout(id); }, [ord]);
   const answer = v => { a.done(v); setA(null); lockTaps(); };
-  return html`<div class="toasts" role="status" aria-live="polite">${t && html`<div class="toast" key=${t.id}><span>${t.text}</span>${t.action && html`<button onClick=${() => { t.action.do(); setT(null); }}>${t.action.name}</button>`}</div>`}</div>
+  return html`<div class="toasts" role="status" aria-live="polite">${ord && html`<div class="toast" key=${ord.id}><span>${ord.text}</span>${ord.action && html`<button onClick=${() => { ord.action.do(); setT(null); }}>${ord.action.name}</button>`}</div>`}</div>
     ${a && html`<${Sheet} title=${a.title} onClose=${() => answer(false)} small>
       ${a.text && html`<p>${a.text}</p>`}
       <div class="stack gap">
         <${Button} kind=${a.danger ? 'danger' : 'main'} onClick=${() => answer(true)}>${a.yes}<//>
-        <${Button} kind="line" onClick=${() => answer(false)}>${a.no ?? 'Avbryt'}<//>
+        <${Button} kind="line" onClick=${() => answer(false)}>${a.no ?? t`Avbryt`}<//>
       </div><//>`}`;
 }
 
@@ -130,7 +131,7 @@ export const IconButton = ({ n, label, onClick, cls, size, ...rest }) => html`<b
 export function Screen({ title, left, right, back = true, foot, children, cls, onBack }) {
   return html`<div class=${cx('screen', cls)}>
     <header class="top">
-      ${left ?? (back ? html`<${IconButton} n="back" label="Tilbake" cls="edge" onClick=${onBack ?? (() => nav.back())} />` : html`<i />`)}
+      ${left ?? (back ? html`<${IconButton} n="back" label=${t`Tilbake`} cls="edge" onClick=${onBack ?? (() => nav.back())} />` : html`<i />`)}
       ${title && html`<h1>${title}</h1>`}<div class="right">${right}</div>
     </header>
     <main class="scroll">${children}</main>
@@ -155,19 +156,19 @@ export function Sheet({ title, onClose, children, foot, small }) {
   };
   return html`<div class="shade" onClick=${e => e.target === e.currentTarget && onClose()}>
     <section class=${cx('sheet', small && 'small')} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${ref} onKeyDown=${keys}>
-      <header><h2>${title}</h2><${IconButton} n="x" label="Lukk" cls="edge" onClick=${onClose} /></header>
+      <header><h2>${title}</h2><${IconButton} n="x" label=${t`Lukk`} cls="edge" onClick=${onClose} /></header>
       <div class="body">${children}</div>${foot && html`<footer>${foot}</footer>`}
     </section></div>`;
 }
 export const Row = ({ label, value, onClick, sub }) => html`<button type="button" class="row" onClick=${onClick}><span class="lab">${label}${sub && html`<small>${sub}</small>`}</span><b>${value}</b><${Icon} n="chev" size="18" /></button>`;
 export const Toggle = ({ label, sub, on, onChange, disabled }) => html`<button type="button" role="switch" aria-checked=${on ? 'true' : 'false'} class="row toggle" disabled=${disabled} onClick=${() => { buzz(8); onChange(!on); }}><span class="lab">${label}${sub && html`<small>${sub}</small>`}</span><i class="switch"><i /></i></button>`;
-export const Choice = ({ label, sub, value, options, onChange }) => html`<div class="choice"><div class="lab">${label}${sub && html`<small>${sub}</small>`}</div>
+export const Choice = ({ label, sub, quiet, value, options, onChange }) => html`<div class="choice">${!quiet && html`<div class="lab">${label}${sub && html`<small>${sub}</small>`}</div>`}
   <div class="chips" role="radiogroup" aria-label=${label}>${options.map(([v, t]) => html`<button type="button" role="radio" aria-checked=${v === value ? 'true' : 'false'} class=${cx('chip', v === value && 'on')} onClick=${() => { buzz(8); onChange(v); }}>${t}</button>`)}</div></div>`;
 export const Stepper = ({ label, sub, value, min = 0, max = 9, onChange }) => html`<div class="row stepper"><span class="lab">${label}${sub && html`<small>${sub}</small>`}</span>
-  <span class="step"><${IconButton} n="minus" label=${'Færre: ' + label} disabled=${value <= min} onClick=${() => { buzz(8); onChange(value - 1); }} /><b aria-live="polite">${value}</b><${IconButton} n="plus" label=${'Flere: ' + label} disabled=${value >= max} onClick=${() => { buzz(8); onChange(value + 1); }} /></span></div>`;
+  <span class="step"><${IconButton} n="minus" label=${t`Færre: ${label}`} disabled=${value <= min} onClick=${() => { buzz(8); onChange(value - 1); }} /><b aria-live="polite">${value}</b><${IconButton} n="plus" label=${t`Flere: ${label}`} disabled=${value >= max} onClick=${() => { buzz(8); onChange(value + 1); }} /></span></div>`;
 export const Tabs = ({ value, options, onChange, label }) => html`<div class="tabs" role="tablist" aria-label=${label}>${options.map(([v, t]) => html`<button type="button" role="tab" aria-selected=${v === value ? 'true' : 'false'} class=${v === value ? 'on' : ''} onClick=${() => onChange(v)}>${t}</button>`)}</div>`;
 export const Empty = ({ title, text, children }) => html`<div class="empty"><h2>${title}</h2><p>${text}</p>${children}</div>`;
-export const joinNames = list => new Intl.ListFormat('nb', { type: 'conjunction' }).format(list);
-export const clockText = ms => { const s = Math.ceil(ms / 1000); return s > 60 ? `${Math.floor(s / 60)}.${String(s % 60).padStart(2, '0')}` : String(s); };
-export const durationText = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'under ett minutt' : m === 1 ? '1 minutt' : `${m} minutter`; };
-export const genitive = n => /[sxz]$/i.test(n) ? `${n}’` : `${n}s`;
+export const joinNames = list => new Intl.ListFormat(lang(), { type: 'conjunction' }).format(list);
+export const clockText = ms => { const s = Math.ceil(ms / 1000); return s > 60 ? `${Math.floor(s / 60)}${lang() === 'nb' ? '.' : ':'}${String(s % 60).padStart(2, '0')}` : String(s); };
+export const durationText = ms => { const m = Math.round(ms / 60000); return m < 1 ? t`under ett minutt` : m === 1 ? t`1 minutt` : t`${m} minutter`; };
+export const genitive = n => lang() === 'en' ? `${n}’s` : /[sxz]$/i.test(n) ? `${n}’` : `${n}s`;

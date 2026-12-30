@@ -4,6 +4,7 @@ import { DEFAULT_RULES, modeById, needsPair, sanitizeRules, setupProblem } from 
 import { buildCatalog, clean, drawEach, drawWord, LEVEL_IDS, makeItem, norm, pool, reshuffle } from '../js/core/words.js';
 import { countGame, jokeIsNext, makeRecord, newSeries, seriesDone, standings } from '../js/core/evening.js';
 import { newId } from '../js/core/rng.js';
+import { inLang, isLang, t } from '../js/core/lang.js';
 
 export const GRACE = 90000, HOST_GRACE = 12000, MAX_PLAYERS = 20, NAME_MAX = 24, STUCK = 45000;
 const HOT = ['code', 'tema', 'members', 'host', 'locked', 'written', 'rules', 'game', 'rec', 'series', 'past', 'seq', 'touched', 'autoPaused', 'since'], COLD = ['used', 'custom', 'edits'];
@@ -19,14 +20,18 @@ export class Room {
   member(id) { return this.members.find(m => m.id === id); }
   inGame(id) { return !!this.game?.players.some(p => p.id === id); }
 
-  join({ name, tokenHash }) {
+  // Hver spiller får alt på sitt eget språk. Ordene følger verten, for alle må få de samme.
+  langOf(id) { return this.member(id)?.lang ?? 'nb'; }
+  speak(id, l) { const m = this.member(id); if (m && isLang(l) && this.langOf(id) !== l) { m.lang = l; this.touch(); } }
+  join(who) { return inLang(who.lang, () => this.enter(who)); }
+  enter({ name, tokenHash, lang }) {
     const n = clean(name).slice(0, NAME_MAX);
-    if (!n) fail('navn', 'Skriv navnet ditt.', 400);
-    if (this.locked) fail('last', 'Rommet er låst av verten.');
-    if (this.members.length >= MAX_PLAYERS) fail('fullt', 'Rommet er fullt.');
-    if (this.members.some(m => norm(m.name) === norm(n)) || (this.playing && this.game.players.some(p => norm(p.name) === norm(n)))) fail('opptatt', `${n} er allerede i rommet. Velg et annet navn.`);
+    if (!n) fail('navn', t`Skriv navnet ditt.`, 400);
+    if (this.locked) fail('last', t`Rommet er låst av verten.`);
+    if (this.members.length >= MAX_PLAYERS) fail('fullt', t`Rommet er fullt.`);
+    if (this.members.some(m => norm(m.name) === norm(n)) || (this.playing && this.game.players.some(p => norm(p.name) === norm(n)))) fail('opptatt', t`${n} er allerede i rommet. Velg et annet navn.`);
     const free = (key, max) => { for (let i = 0; i < max; i++) if (!this.members.some(m => m[key] === i)) return i; return this.members.length % max; };
-    const m = { id: newId('n'), tokenHash, name: n, color: free('color', 10), symbol: free('symbol', 12), ready: false, streams: 0, awaySince: this.now(), gone: false };
+    const m = { id: newId('n'), tokenHash, name: n, color: free('color', 10), symbol: free('symbol', 12), ready: false, streams: 0, awaySince: this.now(), gone: false, ...(isLang(lang) ? { lang } : {}) };
     this.members.push(m); this.host ??= m.id; this.touch(); return m;
   }
   touch() { this.touched = this.now(); this.seq++; }
@@ -73,24 +78,25 @@ export class Room {
   }
 
   /* ---------- handlinger ---------- */
-  do(id, a) {
-    const m = this.member(id); if (!m) fail('ukjent', 'Du er ikke med i dette rommet lenger.', 401);
-    const host = () => { if (this.host !== id) fail('vert', 'Bare verten kan gjøre dette.', 403); };
-    const lobby = () => { if (this.playing) fail('igang', 'Partiet er allerede i gang.'); };
+  do(id, a) { return inLang(this.langOf(id), () => this.handle(id, a)); }
+  handle(id, a) {
+    const m = this.member(id); if (!m) fail('ukjent', t`Du er ikke med i dette rommet lenger.`, 401);
+    const host = () => { if (this.host !== id) fail('vert', t`Bare verten kan gjøre dette.`, 403); };
+    const lobby = () => { if (this.playing) fail('igang', t`Partiet er allerede i gang.`); };
     switch (a.type) {
       case 'klar': lobby(); m.ready = !!a.on; break;
       case 'las': host(); this.locked = !!a.on; break;
-      case 'fjern': { host(); lobby(); if (a.pid === id) fail('selv', 'Du kan ikke fjerne deg selv.', 400); this.members = this.members.filter(x => x.id !== a.pid); break; }
+      case 'fjern': { host(); lobby(); if (a.pid === id) fail('selv', t`Du kan ikke fjerne deg selv.`, 400); this.members = this.members.filter(x => x.id !== a.pid); break; }
       case 'regler': {
         host(); lobby(); const rules = sanitizeRules(a.rules), named = rules.namedVotes !== this.rules.namedVotes;
         this.rules = rules; this.written = !!a.written; if (named) for (const x of this.members) if (x.id !== id) x.ready = false; break;
       }
       case 'start': host(); lobby(); this.start(a, a.again); break;
       case 'lobby': host(); lobby(); this.game = null; this.rec = null; break;
-      case 'avbryt': { host(); if (!this.playing) fail('fase', 'Det er ikke noe parti å avbryte.'); this.game = null; this.rec = null; this.autoPaused = false; if (a.again) this.start({}, true); break; }
+      case 'avbryt': { host(); if (!this.playing) fail('fase', t`Det er ikke noe parti å avbryte.`); this.game = null; this.rec = null; this.autoPaused = false; if (a.again) this.start({}, true); break; }
       case 'ga': this.leave(id); break;
       case 'spill': this.play(id, a); break;
-      default: fail('ukjent', 'Ukjent handling.', 400);
+      default: fail('ukjent', t`Ukjent handling.`, 400);
     }
     this.touch();
   }
@@ -103,7 +109,7 @@ export class Room {
 
   start({ custom, edits, used, fixture, mix }, again) {
     const here = this.members.filter(m => m.awaySince == null);
-    if (!again) { const wait = here.filter(m => !m.ready && m.id !== this.host); if (wait.length) fail('klar', `Venter på ${wait.map(m => m.name).join(', ')}.`); }
+    if (!again) { const wait = here.filter(m => !m.ready && m.id !== this.host); if (wait.length) fail('klar', t`Venter på ${wait.map(m => m.name).join(', ')}.`); }
     const rules = { ...this.rules, hintLog: false, simple: false }, problem = setupProblem(rules, here.length);
     if (problem) fail('oppsett', problem);
     if (custom) this.custom = readPacks(custom);
@@ -112,13 +118,13 @@ export class Room {
     const mode = modeById(rules.mode);
     if (!rules.series || mode.joke) this.series = null;
     else if (!this.series || this.series.length !== rules.series || seriesDone(this.series)) this.series = newSeries({ id: newId('s'), groupId: 'nett', length: rules.series, joke: rules.joke, rng: this.rng });
-    const joke = jokeIsNext(this.series), cat = buildCatalog({ custom: this.custom, edits: this.edits }), pairs = mix || pool(cat, { packs: rules.packs, levels: rules.levels, needPair: true }).some(i => !this.used.includes(i.id));
+    const joke = jokeIsNext(this.series), cat = buildCatalog({ custom: this.custom, edits: this.edits, sprak: this.langOf(this.host) }), pairs = mix || pool(cat, { packs: rules.packs, levels: rules.levels, needPair: true }).some(i => !this.used.includes(i.id));
     const plan = planGame(rules, here.length, this.rng, { joke, past: this.past, pairs });
     const items = pool(cat, { packs: rules.packs, levels: rules.levels, needPair: joke || plan.needPair });
-    if (!items.length && !plan.joke) fail('tomt', 'Utvalget har ingen ord på dette nivået.');
+    if (!items.length && !plan.joke) fail('tomt', t`Utvalget har ingen ord på dette nivået.`);
     if (mix) this.used = reshuffle(items, this.used);
     let word = plan.each ? drawEach(cat, rules.packs, here.length, this.rng) : plan.joke ? drawWord(pool(cat, { packs: 'alle', levels: ['lett', 'normal'] }), [], this.rng) : drawWord(items, this.used, this.rng, plan.needPair);
-    if (!word) fail('brukt', 'Dere har spilt alle disse parene.');
+    if (!word) fail('brukt', t`Dere har spilt alle disse parene.`);
     let forceRoles = null, forceStart = null;
     if (this.allowFixture && fixture && !plan.joke) {
       forceRoles = Object.fromEntries(here.map(m => [m.id, fixture.roles?.[m.name] ?? 'sivil'])); plan.counts = {};
@@ -132,25 +138,25 @@ export class Room {
   }
 
   play(id, { act: type, key, target, text }) {
-    if (!this.game || isOver(this.game)) fail('fase', 'Partiet er ferdig.');
-    if (!this.inGame(id)) fail('ute', 'Du blir med fra neste parti.', 403);
-    if (key !== stepKey(this.game)) fail('gammel', 'Runden har gått videre.'); // Forsinkede og gjentatte trykk stopper her.
+    if (!this.game || isOver(this.game)) fail('fase', t`Partiet er ferdig.`);
+    if (!this.inGame(id)) fail('ute', t`Du blir med fra neste parti.`, 403);
+    if (key !== stepKey(this.game)) fail('gammel', t`Runden har gått videre.`); // Forsinkede og gjentatte trykk stopper her.
     const s = this.game, now = this.now(), host = this.host === id, active = s.active.includes(id), a = { type, key, pid: id };
     const timeOut = s.timer ? timeLeft(s.timer, now) <= 0 : now - this.since > STUCK;
-    const can = (ok, why) => { if (!ok) fail('tur', why ?? 'Det er ikke din tur.', 403); };
+    const can = (ok, why) => { if (!ok) fail('tur', why ?? t`Det er ikke din tur.`, 403); };
     switch (`${s.phase}/${type}`) {
       case 'utdeling/confirm': break;
       case 'hint/next': {
         if (hintTurn(s) === id) { a.text = text; break; }
-        can(host && (timeOut || this.away(hintTurn(s))), host ? 'Vent til tiden er ute.' : undefined); a.pid = null; a.skip = true; break; // Verten kan hjelpe turen videre uten at noen straffes.
+        can(host && (timeOut || this.away(hintTurn(s))), host ? t`Vent til tiden er ute.` : undefined); a.pid = null; a.skip = true; break; // Verten kan hjelpe turen videre uten at noen straffes.
       }
-      case 'forsvar/next': can(defenseTurn(s) === id || (host && (timeOut || this.away(defenseTurn(s)))), host ? 'Vent til tiden er ute.' : undefined); break;
-      case 'diskusjon/vote': can(host || (active && s.timer && timeOut), 'Verten starter avstemningen.'); break;
+      case 'forsvar/next': can(defenseTurn(s) === id || (host && (timeOut || this.away(defenseTurn(s)))), host ? t`Vent til tiden er ute.` : undefined); break;
+      case 'diskusjon/vote': can(host || (active && s.timer && timeOut), t`Verten starter avstemningen.`); break;
       case 'hint/pause': case 'hint/resume': case 'diskusjon/pause': case 'diskusjon/resume': case 'diskusjon/more': case 'forsvar/pause': case 'forsvar/resume': case 'avstemning/pause': case 'avstemning/resume':
-      case 'opptelling/show': case 'opptelling/next': case 'eliminert/next': case 'feilgjett/next': can(host, 'Verten styrer dette.'); break;
+      case 'opptelling/show': case 'opptelling/next': case 'eliminert/next': case 'feilgjett/next': can(host, t`Verten styrer dette.`); break;
       case 'avstemning/cast': a.target = target; break;
       case 'sistesjanse/guess': a.text = text; break;
-      default: fail('fase', 'Handlingen gjelder ikke akkurat nå.');
+      default: fail('fase', t`Handlingen gjelder ikke akkurat nå.`);
     }
     const was = s.n;
     try { this.game = act(s, a, { now, rng: this.rng }); } catch (e) { if (e instanceof GameError) fail(e.code, e.message); throw e; }
@@ -162,10 +168,11 @@ export class Room {
   }
 
   /* ---------- det hver enkelt får ---------- */
-  view(id) {
+  view(id) { return inLang(this.langOf(id), () => this.show(id)); }
+  show(id) {
     const now = this.now(), m = this.member(id), s = this.game, mine = this.inGame(id); if (!m) return { borte: true };
     const view = {
-      seq: this.seq, code: this.code, status: this.status, host: this.host, locked: this.locked, written: this.written, rules: this.rules,
+      seq: this.seq, code: this.code, status: this.status, host: this.host, locked: this.locked, written: this.written, rules: this.rules, sprak: this.langOf(this.host),
       members: this.members.map(x => ({ id: x.id, name: x.name, color: x.color, symbol: x.symbol, ready: x.ready || x.id === this.host, on: x.awaySince == null, left: x.awaySince == null ? null : Math.max(0, this.grace - (now - x.awaySince)) })),
       me: { id, host: this.host === id, ready: m.ready, playing: mine }, game: null, rec: null,
       series: this.series ? { length: this.series.length, played: this.series.games.length, done: seriesDone(this.series), rows: standings(this.series, this.rec?.players ?? this.members).map(({ id, name, color, symbol, points, place }) => ({ id, name, color, symbol, points, place })) } : null,
@@ -181,7 +188,7 @@ export class Room {
 
 function readPacks(list) {
   if (!Array.isArray(list)) return [];
-  return list.slice(0, 60).map(p => ({ id: String(p?.id ?? '').slice(0, 40), name: clean(String(p?.name ?? '')).slice(0, 40) || 'Egne ord', type: p?.type === 'enkel' ? 'enkel' : 'par', items: (Array.isArray(p?.items) ? p.items : []).slice(0, 1500).map(i => makeItem({ a: String(i?.a ?? ''), b: String(i?.b ?? ''), level: LEVEL_IDS.includes(i?.level) ? i.level : 'normal', okA: (Array.isArray(i?.okA) ? i.okA : []).map(String).join(','), okB: (Array.isArray(i?.okB) ? i.okB : []).map(String).join(',') }, p?.type === 'enkel' ? 'enkel' : 'par')).filter(i => i.a) })).filter(p => p.id);
+  return list.slice(0, 60).map(p => ({ id: String(p?.id ?? '').slice(0, 40), name: clean(String(p?.name ?? '')).slice(0, 40) || t`Egne ord`, type: p?.type === 'enkel' ? 'enkel' : 'par', items: (Array.isArray(p?.items) ? p.items : []).slice(0, 1500).map(i => makeItem({ a: String(i?.a ?? ''), b: String(i?.b ?? ''), level: LEVEL_IDS.includes(i?.level) ? i.level : 'normal', okA: (Array.isArray(i?.okA) ? i.okA : []).map(String).join(','), okB: (Array.isArray(i?.okB) ? i.okB : []).map(String).join(',') }, p?.type === 'enkel' ? 'enkel' : 'par')).filter(i => i.a) })).filter(p => p.id);
 }
 function readEdits(e) {
   const out = {}; const words = v => (Array.isArray(v) ? v : []).slice(0, 20).map(x => String(x).slice(0, 60));

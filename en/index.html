@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<!-- Laget av «npm run build» fra index.html. Endre teksten i tools/side-en.mjs. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DEKKORD, the Imposter party game for one phone</title>
+<meta name="description" content="A bluffing game for 3 to 20 friends around one phone. Everyone gets a secret word, but some get a different one. Who bluffs best?">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#D3C6FF">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-title" content="DEKKORD">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="nb_NO">
+<meta property="og:title" content="DEKKORD. Who bluffs best?">
+<meta property="og:description" content="An Imposter party game for 3 to 20 friends, in English and Norwegian.">
+<meta property="og:url" content="https://dekkord-imposter.github.io/en/">
+<meta property="og:image" content="https://dekkord-imposter.github.io/nettside/bilder/en/del.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://dekkord-imposter.github.io/en/">
+<link rel="alternate" hreflang="nb" href="https://dekkord-imposter.github.io/">
+<link rel="alternate" hreflang="en" href="https://dekkord-imposter.github.io/en/">
+<link rel="alternate" hreflang="x-default" href="https://dekkord-imposter.github.io/">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-180.png">
+<link rel="preload" href="../fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../nettside/side.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="r-sivil" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c0-4.500 3.500-6.500 7.500-6.500s7.500 2 7.500 6.500Z"/></symbol>
+  <symbol id="r-mrwhite" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></symbol>
+  <symbol id="r-agent" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 3a4 4 0 0 0-4 4c0 4-5 3-5 8 0 3.500 2.500 6 5.500 6 2 0 3.500-1 3.500-3 0 2 1.500 3 3.500 3 3 0 5.500-2.500 5.500-6 0-5-5-4-5-8a4 4 0 0 0-4-4Z"/></symbol>
+  <symbol id="r-muldvarp" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 17c0-6 4-11 9-11s9 5 9 11c0 1.500-1 2-2.500 2h-13C4 19 3 18.500 3 17Z"/></symbol>
+  <symbol id="r-livvakt" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.500 20 5.500V12c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V5.500Z"/></symbol>
+  <symbol id="r-narr" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 7l5 4 4-7 4 7 5-4-2 11H5ZM5 19.500h14V22H5Z"/></symbol>
+  <symbol id="r-jeger" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 3.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600Z"/></symbol>
+  <symbol id="r-imposter" viewBox="0 0 74 31"><path fill="currentColor" fill-rule="evenodd" d="M11 5H63a10.500 10.500 0 0 1 0 21H11a10.500 10.500 0 0 1 0-21ZM20 11.500l12 2.500-1 5-12-2.500ZM54 11.500 42 14l1 5 12-2.500Z"/></symbol>
+  <symbol id="maske" viewBox="0 0 74 31"><g transform="rotate(-9 37 15.500)"><rect x="1" y="5" width="72" height="21" rx="10.500" fill="currentColor"/><rect class="eye" x="18" y="12.400" width="14.500" height="6.400" rx="2.800" transform="rotate(14 25 15.600)"/><rect class="eye" x="41" y="12.400" width="14.500" height="6.400" rx="2.800" transform="rotate(-15 48 15.600)"/></g></symbol>
+  <symbol id="ringer" viewBox="0 0 119 158"><g fill="none" stroke="currentColor"><ellipse cx="20.2" cy="37.9" rx="60.7" ry="66.4"/><ellipse cx="20.2" cy="37.9" rx="64.7" ry="72.4"/><ellipse cx="20.2" cy="37.9" rx="68.7" ry="78.4"/><ellipse cx="20.2" cy="37.9" rx="72.7" ry="84.4"/><ellipse cx="20.2" cy="37.9" rx="76.7" ry="90.4"/><ellipse cx="20.2" cy="37.9" rx="80.7" ry="96.4"/><ellipse cx="20.2" cy="37.9" rx="84.7" ry="102.4"/><ellipse cx="20.2" cy="37.9" rx="88.7" ry="108.4"/><ellipse cx="20.2" cy="37.9" rx="92.7" ry="114.4"/><ellipse cx="101.2" cy="156.4" rx="61.9" ry="60"/><ellipse cx="101.2" cy="156.4" rx="64.9" ry="65"/><ellipse cx="101.2" cy="156.4" rx="67.9" ry="70"/><ellipse cx="101.2" cy="156.4" rx="70.9" ry="75"/><ellipse cx="101.2" cy="156.4" rx="73.9" ry="80"/><ellipse cx="101.2" cy="156.4" rx="76.9" ry="85"/><ellipse cx="101.2" cy="156.4" rx="79.9" ry="90"/><ellipse cx="101.2" cy="156.4" rx="82.9" ry="95"/><ellipse cx="101.2" cy="156.4" rx="85.9" ry="100"/></g></symbol>
+  <symbol id="stjerne" viewBox="-10 -10 20 20"><path fill="currentColor" d="M0-10 1.9-1.9 10 0 1.9 1.9 0 10-1.9 1.9-10 0-1.9-1.9Z"/></symbol>
+</svg>
+<a class="skip" href="#innhold">Skip to content</a>
+
+<header class="hero">
+  <svg class="rings" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#ringer"/></svg>
+  <nav class="top wrap" aria-label="Main menu">
+    <a class="logo" href="#top"><svg aria-hidden="true"><use href="#maske"/></svg>DEKKORD</a>
+    <span class="links"><a href="#runden">How to play</a><a href="#nett">Online</a><a href="#roller">Roles</a><a href="#moduser">Modes</a><a href="#appen">Get the app</a><a class="lang" href="../" data-lang="nb" lang="nb" hreflang="nb">Norsk</a></span>
+  </nav>
+  <div class="wrap first" id="innhold">
+    <div class="pitch">
+      <h1 tabindex="-1">Who bluffs best?</h1>
+      <p>DEKKORD is an Imposter game for 3 to 20 friends. Everyone gets a secret word, but some get a different one. Play on one phone, or on a phone each.</p>
+      <p class="cta"><a class="btn" href="../spill.html">Play now</a><a class="btn line" href="#appen">Get the app</a></p>
+    </div>
+    <div class="demo">
+      <p class="turn" id="tur">Pass the phone to <b>Emma</b></p>
+      <div class="deck">
+        <span class="under" aria-hidden="true"></span>
+        <button type="button" id="kort" class="card" aria-describedby="hjelp" aria-pressed="false">
+          <span class="back"><svg class="lines" aria-hidden="true"><use href="#ringer"/></svg><svg class="s1" aria-hidden="true"><use href="#stjerne"/></svg><svg class="m" aria-hidden="true"><use href="#maske"/></svg><svg class="s2" aria-hidden="true"><use href="#stjerne"/></svg><span class="sr">Emma’s card</span></span>
+          <span class="front" id="forside" aria-live="polite"></span>
+        </button>
+      </div>
+      <p class="help" id="hjelp">Hold the card to look at it</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="runden" class="wrap">
+    <h2>How a round works</h2>
+    <ol class="steps" tabindex="0" aria-label="A round in five steps">
+      <li><img src="../nettside/bilder/en/gi.webp" width="640" height="1313" alt="The screen says “Pass the phone to Emma” and shows a closed card." loading="lazy" decoding="async"><h3>Pass the phone around</h3><p>Whoever has the phone is the only one who should look at the screen.</p></li>
+      <li><img src="../nettside/bilder/en/kort.webp" width="640" height="1313" alt="An open card shows the role Imposter and the word Pancake." loading="lazy" decoding="async"><h3>Look at your card</h3><p>Hold your finger on the card to see your role and word. Let go, and it’s hidden again.</p></li>
+      <li><img src="../nettside/bilder/en/hint.webp" width="640" height="1313" alt="The screen shows that it’s Emma’s turn to say one word." loading="lazy" decoding="async"><h3>Give one clue</h3><p>Say one word that shows you know the word, without giving it away.</p></li>
+      <li><img src="../nettside/bilder/en/stemme.webp" width="640" height="1313" alt="A ballot with the question “Who do you suspect?”." loading="lazy" decoding="async"><h3>Vote in secret</h3><p>Discuss who’s bluffing. Then vote one by one.</p></li>
+      <li><img src="../nettside/bilder/en/ut.webp" width="640" height="1313" alt="The screen shows that Liam is out and was the Imposter." loading="lazy" decoding="async"><h3>See who’s out</h3><p>Civilians win when every bluffer is out.</p></li>
+    </ol>
+    <p class="aside"><b>Want to put the phone down?</b> Choose Simple round. The phone only deals the cards. You do the rest around the table: give clues out loud and point at your suspect.</p>
+  </section>
+
+  <section id="nett" class="wrap">
+    <h2>Or play on a phone each</h2>
+    <p class="lead">Then you don’t have to be in the same place. Call each other and play together.</p>
+    <ol class="steps three" tabindex="0" aria-label="Playing online in three steps">
+      <li><img src="../nettside/bilder/en/rom.webp" width="640" height="1313" alt="A waiting room with the room code at the top and five players who are ready." loading="lazy" decoding="async"><h3>Create a room</h3><p>Tap “Play now”, then “Play online”. Send the link or the code to the others.</p></li>
+      <li><img src="../nettside/bilder/en/tur.webp" width="640" height="1313" alt="Liam sees on his own phone that it’s time to give a clue." loading="lazy" decoding="async"><h3>Everyone gets their own card</h3><p>Only you see your word. Your phone tells you when it’s your turn.</p></li>
+      <li><img src="../nettside/bilder/en/valg.webp" width="640" height="1313" alt="The ballot on Noah’s phone." loading="lazy" decoding="async"><h3>Vote at the same time</h3><p>The result appears on every screen once the last vote is in.</p></li>
+    </ol>
+  </section>
+
+  <section id="roller" class="wrap">
+    <h2>Who could you be?</h2>
+    <p class="lead">Your role is shown in large type on your card, with a short explanation. You decide which roles are in the game.</p>
+    <div class="teams">
+      <h3>The civilians</h3>
+      <ul>
+        <li class="role sivil"><span class="badge"><svg aria-hidden="true"><use href="#r-sivil"/></svg></span><div><h4>Civilian</h4><p>Has the same word as most players, and has to find the ones who are bluffing.</p></div></li>
+      </ul>
+      <h3>The bluffers</h3>
+      <ul>
+        <li class="role imposter"><span class="badge"><svg aria-hidden="true"><use href="#r-imposter"/></svg></span><div><h4>Imposter</h4><p>Gets a similar word, and pretends it’s the same one.</p></div></li>
+        <li class="role mrwhite"><span class="badge"><svg aria-hidden="true"><use href="#r-mrwhite"/></svg></span><div><h4>Mr. White</h4><p>Gets no word. If voted out, they can guess the word and win alone.</p></div></li>
+        <li class="role agent"><span class="badge"><svg aria-hidden="true"><use href="#r-agent"/></svg></span><div><h4>Double Agent</h4><p>Knows both words, and secretly helps the Imposter.</p></div></li>
+        <li class="role muldvarp"><span class="badge"><svg aria-hidden="true"><use href="#r-muldvarp"/></svg></span><div><h4>Mole</h4><p>Has the same word as the Imposter, but doesn’t know they’re a bluffer.</p></div></li>
+        <li class="role livvakt"><span class="badge"><svg aria-hidden="true"><use href="#r-livvakt"/></svg></span><div><h4>Bodyguard</h4><p>Knows who the Imposter is, and has to keep them from being voted out.</p></div></li>
+      </ul>
+      <h3>Playing for themselves</h3>
+      <ul>
+        <li class="role narr"><span class="badge"><svg aria-hidden="true"><use href="#r-narr"/></svg></span><div><h4>Jester</h4><p>Wins alone if the others vote them out.</p></div></li>
+        <li class="role jeger"><span class="badge"><svg aria-hidden="true"><use href="#r-jeger"/></svg></span><div><h4>Bounty Hunter</h4><p>Has one secret target, and wants exactly that player out.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="moduser" class="wrap">
+    <h2>13 ways to play</h2>
+    <p class="lead">Start with Mixed. Switch modes when you want to be fooled in a new way.</p>
+    <dl class="modes">
+      <div><dt>Classic</dt><dd>The Imposter knows their word is different.</dd></div>
+      <div><dt>Mr. White</dt><dd>One player has no word. Perfect for three or four.</dd></div>
+      <div><dt>Mixed</dt><dd>Imposter and Mr. White in the same game.</dd></div>
+      <div><dt>Blind Imposter</dt><dd>Nobody knows if their word is the common one.</dd></div>
+      <div><dt>Custom</dt><dd>Choose every role yourself.</dd></div>
+      <div><dt>Chaos</dt><dd>Nobody knows how many bluffers are in play.</dd></div>
+      <div><dt>Double Agent</dt><dd>The Agent sees both words and helps the bluffers.</dd></div>
+      <div><dt>The Mole</dt><dd>Two bluffers, but only one of them knows it.</dd></div>
+      <div><dt>The Jester</dt><dd>The Jester wants to be voted out.</dd></div>
+      <div><dt>The Bodyguard</dt><dd>The Bodyguard protects an Imposter.</dd></div>
+      <div><dt>Bounty Hunt</dt><dd>The Bounty Hunter is after one specific player.</dd></div>
+      <div><dt>The Duel</dt><dd>The Bounty Hunter against the Bodyguard.</dd></div>
+      <div><dt>Everyone is Mr. White</dt><dd>You know nobody has a word, and bluff anyway.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap words">
+    <div>
+      <h2>240 word pairs, plus your own</h2>
+      <p>Choose from 30 categories and four levels. The harder the level, the more alike the words are.</p>
+      <p>Add your own pairs with inside jokes, places and people you know.</p>
+    </div>
+    <table>
+        <caption class="sr">One example from each level</caption>
+        <thead class="sr"><tr><th scope="col">Level</th><th scope="col">The civilians</th><th scope="col">The Imposter</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Easy</th><td>Pizza</td><td class="alt">Taco</td></tr>
+          <tr><th scope="row">Normal</th><td>Waffle</td><td class="alt">Pancake</td></tr>
+          <tr><th scope="row">Hard</th><td>Violin</td><td class="alt">Cello</td></tr>
+          <tr><th scope="row">Extreme</th><td>Port</td><td class="alt">Starboard</td></tr>
+        </tbody>
+    </table>
+  </section>
+</main>
+
+<section id="appen" class="app">
+  <svg class="rings" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#ringer"/></svg>
+  <div class="wrap">
+    <h2>Get DEKKORD on your phone</h2>
+    <p class="lead">After that, the game opens like any other app. It works offline too.</p>
+    <p class="cta" id="installer" hidden><button type="button" class="btn">Install now</button></p>
+    <div class="phones" id="telefoner">
+      <div data-os="ios"><h3>iPhone</h3><ol><li>Open this page in Safari.</li><li>Tap Share.</li><li>Choose “Add to Home Screen”.</li></ol></div>
+      <div data-os="android"><h3>Android</h3><ol><li>Open this page in Chrome.</li><li>Tap the three dots.</li><li>Choose “Install app”.</li></ol>
+        <p>You can also <a href="../last-ned/DEKKORD.apk" download>download the app as a file</a>. Your phone will ask if you want to allow installs from the browser. The file doesn’t include “Play online”.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap">
+  <p>No sign-in. Names, history and your own words stay on your phone. If you play online, the room is stored on the game server. It’s deleted within an hour after you finish.</p>
+  <p><a href="../spill.html">Play now</a><a href="../" data-lang="nb" lang="nb" hreflang="nb">Norsk</a><a href="#top">Back to top</a></p>
+</footer>
+<script type="module" src="../nettside/side.js"></script>
+</body>
+</html>

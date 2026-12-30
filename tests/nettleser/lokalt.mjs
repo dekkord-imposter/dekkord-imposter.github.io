@@ -19,7 +19,7 @@ export const issues = p => p.evaluate(() => {
   for (const b of mains) { const r = b.getBoundingClientRect(); if (r.bottom > H + 1 || r.top < 0) out.push(`knapp utenfor skjermen: «${b.textContent.trim()}» ${Math.round(r.top)}..${Math.round(r.bottom)} av ${H}`); }
   return [...new Set(out)];
 });
-const layout = async (p, where) => { await p.waitForTimeout(280); assert.deepEqual(await issues(p), [], where); };
+export const layout = async (p, where) => { await p.waitForTimeout(280); assert.deepEqual(await issues(p), [], where); };
 
 export const lokalt = {
   '01 tre spillere': async ({ browser, url }) => {
@@ -188,6 +188,6 @@ export const lokalt = {
   '18 nettbrett, sperret lagring og bare tastatur': async ({ browser, url, snap }) => {
     const t = await open(browser, url, { w: 1024, h: 768, touch: false }); await t.tap('Spill på én mobil'); await layout(t, 'nettbrett'); await snap?.(t, 'nettbrett'); const a = await t.locator('.gang').boundingBox(), b = await t.locator('.panel').first().boundingBox(); assert.ok(b.x > a.x + a.width - 5, 'spillere og valg står side om side');
     await t.waitForTimeout(350); await t.btn('Del ut kort').focus(); await t.keyboard.press('Enter'); await t.btn('Hold for å se').waitFor(); await t.waitForTimeout(350); await t.btn('Hold for å se').focus(); await t.keyboard.down('Space'); await t.locator('.face-up').waitFor(); await t.keyboard.up('Space'); await gone(t); clean(t); await t.context().close();
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), p = await ctx.newPage(); await p.addInitScript(() => Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('sperret'); } })); await p.goto(url); await p.getByText('Lagring er sperret her').waitFor(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Spill på én mobil' }).click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Hopp over' }).click(); for (const n of ['Olav', 'Henrik', 'Even']) { await p.locator('#nyspiller').fill(n); await p.keyboard.press('Enter'); } await p.waitForTimeout(400); await p.getByRole('button', { name: 'Velg spill' }).click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Del ut kort' }).click(); await p.getByRole('button', { name: 'Hold for å se' }).waitFor(); await ctx.close();
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), p = await ctx.newPage(); await p.addInitScript(() => Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('sperret'); } })); await p.goto(url); await p.getByRole('button', { name: /^Norsk/ }).click(); await p.getByText('Lagring er sperret her').waitFor(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Spill på én mobil' }).click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Hopp over' }).click(); for (const n of ['Olav', 'Henrik', 'Even']) { await p.locator('#nyspiller').fill(n); await p.keyboard.press('Enter'); } await p.waitForTimeout(400); await p.getByRole('button', { name: 'Velg spill' }).click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Del ut kort' }).click(); await p.getByRole('button', { name: 'Hold for å se' }).waitFor(); await ctx.close();
   },
 };

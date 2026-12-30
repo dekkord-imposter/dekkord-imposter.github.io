@@ -2,6 +2,7 @@
 import { db, set, notify } from './store.js';
 import { addRecord } from './core/evening.js';
 import { norm } from './core/words.js';
+import { lang, t } from './core/lang.js';
 
 const remote = () => !!document.querySelector('meta[name=dekkord-server]')?.content?.trim();
 const base = () => { const m = document.querySelector('meta[name=dekkord-server]')?.content?.trim(); return m ? m.replace(/\/*$/, '/') : new URL('.', location.href.split('#')[0]).href; };
@@ -15,16 +16,16 @@ export async function probe() {
 async function call(path, body, token) {
   let r;
   for (let i = 0; ; i++) {
-    try { r = await fetch(base() + 'api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(9000) }); break; }
-    catch { if (!token || i >= 2) return { error: 'nett', message: 'Fikk ikke kontakt med spillserveren. Sjekk nettet og prøv igjen.' }; await new Promise(x => setTimeout(x, 500 * (i + 1))); }
+    try { r = await fetch(`${base()}api/${path}?l=${lang()}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(9000) }); break; }
+    catch { if (!token || i >= 2) return { error: 'nett', message: t`Fikk ikke kontakt med spillserveren. Sjekk nettet og prøv igjen.` }; await new Promise(x => setTimeout(x, 500 * (i + 1))); }
   }
-  try { const j = await r.json(); return !r.ok && !j.error ? { error: 'nett', message: 'Spillserveren svarte ikke som den skulle. Prøv igjen.' } : j; } catch { return { error: 'nett', message: 'Spillserveren svarte ikke som den skulle. Prøv igjen.' }; }
+  try { const j = await r.json(); return !r.ok && !j.error ? { error: 'nett', message: t`Spillserveren svarte ikke som den skulle. Prøv igjen.` } : j; } catch { return { error: 'nett', message: t`Spillserveren svarte ikke som den skulle. Prøv igjen.` }; }
 }
 async function enter(path, name) { const r = await call(path, { name }); if (r.error) return r; set('myName', name); set('net', { code: r.code, id: r.id, token: r.token }); connect(); if (r.view) take(r.view); return r; }
 export const createRoom = name => enter('rooms', name);
 export const joinRoom = (code, name) => enter(`rooms/${encodeURIComponent(code)}/join`, name);
 export async function send(type, extra = {}) {
-  const me = db.net; if (!me) return { error: 'ukjent', message: 'Du er ikke i noe rom.' };
+  const me = db.net; if (!me) return { error: 'ukjent', message: t`Du er ikke i noe rom.` };
   const r = await call(`rooms/${me.code}/do`, { type, ...extra }, me.token); if (r.view && type !== 'ga' && db.net === me) take(r.view); return r;
 }
 export const roomLink = () => `${net.lan ?? (remote() ? location.href.split(/[?#]/)[0] : base())}#rom-${db.net?.code}`;
@@ -36,7 +37,7 @@ export function connect() {
   const again = () => { if (n !== run || db.net !== me) return; net.state = 'brutt'; notify(); timer = setTimeout(connect, Math.min(5000, 400 * 2 ** tries++)); };
   (async () => {
     try {
-      const r = await fetch(`${base()}api/rooms/${me.code}/stream`, { headers: { authorization: `Bearer ${me.token}` }, signal: ctrl.signal, cache: 'no-store' });
+      const r = await fetch(`${base()}api/rooms/${me.code}/stream?l=${lang()}`, { headers: { authorization: `Bearer ${me.token}` }, signal: ctrl.signal, cache: 'no-store' });
       if (r.status === 401 || r.status === 404) return gone();
       if (!r.ok) return again();
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '';
@@ -58,7 +59,7 @@ function follow(me, alive) {
     do {
       more = false; ok = false;
       try {
-        const r = await fetch(`${base()}api/rooms/${me.code}/look`, { method: 'POST', headers: { authorization: `Bearer ${me.token}` }, signal: AbortSignal.timeout(9000), cache: 'no-store' }), j = await r.json();
+        const r = await fetch(`${base()}api/rooms/${me.code}/look?l=${lang()}`, { method: 'POST', headers: { authorization: `Bearer ${me.token}` }, signal: AbortSignal.timeout(9000), cache: 'no-store' }), j = await r.json();
         if (!alive()) return; if (['ukjent', 'kode'].includes(j.error)) return gone();
         if (r.ok && j.me) { ok = true; v = j; lastByte = Date.now(); take(j); } else if (j.borte) return gone();
       } catch { /* prøver igjen under */ }

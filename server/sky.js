@@ -1,6 +1,7 @@
 // Spillserveren når den ikke har eget minne, slik som på Supabase. Reglene og hemmeligholdet er de samme som i room.js.
 // Hvert rom ligger i databasen. Hver forespørsel leser rommet, gjør én ting og lagrer hvis ingen andre rakk å lagre først.
 import { Room, RoomError } from './room.js';
+import { inLang, late } from '../js/core/lang.js';
 
 const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789', bytes = n => crypto.getRandomValues(new Uint8Array(n)), hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -19,12 +20,12 @@ export function createSky({ lager, ring = () => {}, linje = null, salt = '', all
   const seen = (room, id) => { const v = room.view(id); return v.borte ? v : { ...v, linje: linje && { ...linje, tema: room.tema }, beat }; };
 
   // Leser, gjør og lagrer. Var noen andre raskere, prøves alt på nytt mot den nye tilstanden.
-  async function step(code, token, fn, { cold = false, join = false } = {}) {
+  async function step(code, token, fn, { cold = false, join = false, l } = {}) {
     for (let i = 0; i < 12; i++) {
       const row = await lager.se(code, token, cold); if (!row) throw new RoomError('kode', 'Fant ikke noe rom med denne koden.', 404);
       const room = Room.from(row.hot, row.cold, opts(row.now)), before = room.seq, me = room.members.find(m => m.tokenHash === token);
       if (!join && !me) throw new RoomError('ukjent', 'Du er ikke med i dette rommet lenger.', 401);
-      room.presence(row.seen, away); room.tick();
+      if (me) room.speak(me.id, l); room.presence(row.seen, away); room.tick();
       const out = { room, id: me?.id, ...fn?.(room, me) };
       if (room.seq === before) return out;
       if (room.members.length ? await lager.lagre(code, row.v, room.hot(), cold ? room.cold() : null, join ? token : null) : await lager.slett(code, row.v)) { ring(room.tema, room.seq); return out; }
@@ -37,9 +38,9 @@ export function createSky({ lager, ring = () => {}, linje = null, salt = '', all
     try { const v = JSON.parse(t || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch { /* under */ }
     throw new RoomError('format', 'Meldingen kunne ikke leses.', 400);
   }
-  const enter = (room, name, token) => { const m = room.join({ name: String(name ?? ''), tokenHash: token }); room.connect(m.id); return { id: m.id }; };
+  const enter = (room, name, token, l) => { const m = room.join({ name: String(name ?? ''), tokenHash: token, lang: l }); room.connect(m.id); return { id: m.id }; };
 
-  async function api(req, path, ip) {
+  async function api(req, path, ip, l) {
     if (path === 'status' && req.method === 'GET') { if (!await lager.klar()) throw new RoomError('nede', 'Spillserveren er ikke klar.', 503); return json(200, { dekkord: 1, sky: 1 }); }
     const [, code, what] = /^rooms(?:\/([A-Za-z0-9]{5})\/(join|look|do))?$/.exec(path) ?? [null, null, 'ukjent'];
     if (what === 'ukjent') throw new RoomError('sti', 'Fant ikke siden.', 404);
@@ -47,10 +48,10 @@ export function createSky({ lager, ring = () => {}, linje = null, salt = '', all
     if (!code || what === 'join') {
       await limit(code ? 'bli' : 'lag', ip, code ? 60 : 20, 60);
       const b = await body(req, 4096), secret = hex(bytes(24)), token = await hash(secret);
-      if (code) { const { room, id } = await step(code.toUpperCase(), token, r => enter(r, b.name, token), { join: true }); return json(201, { code: room.code, id, token: secret, view: seen(room, id) }); }
+      if (code) { const { room, id } = await step(code.toUpperCase(), token, r => enter(r, b.name, token, l), { join: true }); return json(201, { code: room.code, id, token: secret, view: seen(room, id) }); }
       for (let i = 0; i < 6; i++) {
         const room = new Room(Array.from({ length: 5 }, letter).join(''), opts(await lager.tid())); room.tema = 'rom-' + hex(bytes(12));
-        const { id } = enter(room, b.name, token), r = await lager.ny(room.code, room.hot(), room.cold(), token, maxRooms);
+        const { id } = enter(room, b.name, token, l), r = await lager.ny(room.code, room.hot(), room.cold(), token, maxRooms);
         if (r === 'ok') return json(201, { code: room.code, id, token: secret, view: seen(room, id) });
         if (r === 'fullt') throw new RoomError('fullt', 'Det er for mange rom akkurat nå. Prøv igjen senere.', 503);
       }
@@ -58,17 +59,18 @@ export function createSky({ lager, ring = () => {}, linje = null, salt = '', all
     }
     const secret = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.get('authorization') ?? '')?.[1]; if (!secret) throw new RoomError('ukjent', 'Du er ikke med i dette rommet lenger.', 401);
     const token = await hash(secret); calm(token, 90, 5000);
-    if (what === 'look') { const { room, id } = await step(code.toUpperCase(), token); return json(200, seen(room, id)); }
-    const a = await body(req, 600000), { room, id } = await step(code.toUpperCase(), token, (r, me) => { r.do(me.id, a); }, { cold: ['start', 'avbryt'].includes(a.type) });
+    if (what === 'look') { const { room, id } = await step(code.toUpperCase(), token, null, { l }); return json(200, seen(room, id)); }
+    const a = await body(req, 600000), { room, id } = await step(code.toUpperCase(), token, (r, me) => { r.do(me.id, a); }, { cold: ['start', 'avbryt'].includes(a.type), l });
     return json(200, { ok: true, view: seen(room, id) });
   }
 
   return async (req, ip = 'ukjent') => {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEAD });
-    try { return await api(req, new URL(req.url).pathname.split('/api/')[1] ?? '', ip); }
+    const url = new URL(req.url), l = url.searchParams.get('l') ?? undefined, msg = m => inLang(l, () => late(m));
+    try { return await api(req, url.pathname.split('/api/')[1] ?? '', ip, l); }
     catch (e) {
-      if (e instanceof RoomError) return json(e.status, { error: e.code, message: e.message });
-      console.error('Uventet feil i serveren:', e?.name, e?.sted ?? ''); return json(500, { error: 'feil', message: 'Noe gikk galt på serveren.' }); // Aldri spilldata i loggen.
+      if (e instanceof RoomError) return json(e.status, { error: e.code, message: msg(e.message) });
+      console.error('Uventet feil i serveren:', e?.name, e?.sted ?? ''); return json(500, { error: 'feil', message: msg('Noe gikk galt på serveren.') }); // Aldri spilldata i loggen.
     }
   };
 }

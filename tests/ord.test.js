@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILTIN, buildCatalog, checkItem, drawEach, drawWord, exportPacks, makeItem, pairId, parseImport, pool, reshuffle } from '../js/core/words.js';
+import { BUILTIN, builtin, buildCatalog, checkItem, levelName, drawEach, drawWord, exportPacks, makeItem, pairId, parseImport, pool, reshuffle } from '../js/core/words.js';
 import { DEFAULT_RULES, MODES, ROLES, rulesSummary, sanitizeRules } from '../js/core/rules.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { seeded } from '../js/core/rng.js';
+import { inLang } from '../js/core/lang.js';
+import { english } from '../tools/side-en.mjs';
 
 test('ordbanken har 30 kategorier og 240 unike par', () => {
   assert.equal(BUILTIN.length, 30);
@@ -82,11 +84,12 @@ test('samme kategori kommer ikke igjen med en gang', () => {
   const one = items.filter(i => i.packName === 'Dyr'), used = []; for (const _ of one) used.push(drawWord(one, used, seeded(1)).pairId); assert.equal(new Set(used).size, one.length);
 });
 
-test('nettsiden stemmer med spillet', () => {
-  const root = new URL('..', import.meta.url), page = readFileSync(new URL('index.html', root), 'utf8'), has = t => assert.ok(page.includes(t), `mangler «${t}»`);
+test('nettsiden stemmer med spillet, på begge språk', () => { for (const [l, file, ways, pairs, cats, BUILTIN] of [['nb', 'index.html', 'måter å spille på', 'ordpar', 'kategorier', builtin('nb')], ['en', 'en/index.html', 'ways to play', 'word pairs', 'categories', builtin('en')]]) inLang(l, () => {
+  const root = new URL('../' + file, import.meta.url), page = readFileSync(root, 'utf8'), has = t => assert.ok(page.includes(t), `mangler «${t}»`);
   for (const m of MODES) has(`<dt>${m.name}</dt><dd>${m.line}</dd>`); for (const r of Object.values(ROLES)) has(`<h4>${r.name}</h4>`);
-  has(`${MODES.length} måter å spille på`); has(`${BUILTIN.reduce((n, p) => n + p.items.length, 0)} ordpar`); has(`${BUILTIN.length} kategorier`);
+  has(`${MODES.length} ${ways}`); has(`${BUILTIN.reduce((n, p) => n + p.items.length, 0)} ${pairs}`); has(`${BUILTIN.length} ${cats}`); const lv = [...page.matchAll(/<th scope="row">([^<]+)<\/th><td>([^<]+)<\/td>/g)]; assert.equal(lv.length, 4); for (const [, n, a] of lv) assert.ok(BUILTIN.some(p => p.items.some(i => i.a === a && levelName(i.level) === n)), `${a} er ikke ${n}`);
   for (const [, a, b] of page.matchAll(/<td>([^<]+)<\/td><td class="alt">([^<]+)<\/td>/g)) assert.ok(BUILTIN.some(p => p.items.some(i => i.a === a && i.b === b)), `${a}/${b}`);
   for (const [, f] of page.matchAll(/(?:src|href)="([^"#:]+)"/g)) assert.ok(existsSync(new URL(f, root)), `${f} finnes ikke`);
   for (const [, id] of page.matchAll(/href="#([\w-]+)"/g)) assert.ok(id === 'top' || page.includes(`id="${id}"`), `#${id} finnes ikke`);
-});
+}); });
+test('den engelske nettsiden er bygget av den norske', () => { const f = n => readFileSync(new URL('../' + n, import.meta.url), 'utf8'); assert.equal(f('en/index.html'), english(f('index.html')), 'kjør «npm run build»'); });

@@ -2,8 +2,10 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
+import { english } from './side-en.mjs';
 const root = new URL('..', import.meta.url).pathname, read = f => readFileSync(root + f);
 const walk = d => readdirSync(root + d).flatMap(f => statSync(`${root}${d}/${f}`).isDirectory() ? walk(`${d}/${f}`) : `${d}/${f}`);
+mkdirSync(root + 'en', { recursive: true }); writeFileSync(root + 'en/index.html', english(read('index.html').toString()));
 const files = ['spill.html', 'manifest.webmanifest', ...['css', 'js', 'fonts', 'icons'].flatMap(walk)].filter(f => !/\.(txt|md)$/.test(f)).sort();
 const version = createHash('sha256').update(files.map(f => f + createHash('sha256').update(read(f)).digest('hex')).join()).digest('hex').slice(0, 12);
 writeFileSync(root + 'sw.js', read('sw.js').toString().replace(/const VERSION = .*;/, `const VERSION = '${version}';`).replace(/const FILES = \[[^\]]*\];/, `const FILES = ${JSON.stringify(files)};`));
@@ -16,7 +18,7 @@ let page = read('spill.html').toString()
   .replace(/<!-- Adressen til[^\n]*\n<meta name="dekkord-server"[^\n]*\n/, '').replace(/<link rel="manifest"[^>]*>\n?/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '')
   .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${icon}">`).replace(/<link rel="(modulepreload|preload)"[^>]*>\n?/g, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}</style>`).replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">${js.replace(/<\/script/gi, '<\\/script')}</script>`);
-const about = 'DEKKORD er et norsk selskapsspill for 3 til 20 venner rundt én mobil, i samme sjanger som Imposter, Undercover og Mr. White. Alle får et hemmelig ord, men noen får et annet ord eller ikke noe ord. Spillerne holder inne et kort for å se ordet, gir hint, diskuterer og stemmer. Mørk flate med lavendelfargede kort og en maske.';
+const about = 'DEKKORD er et selskapsspill på norsk og engelsk for 3 til 20 venner rundt én mobil, i samme sjanger som Imposter, Undercover og Mr. White. Alle får et hemmelig ord, men noen får et annet ord eller ikke noe ord. Spillerne holder inne et kort for å se ordet, gir hint, diskuterer og stemmer. Mørk flate med lavendelfargede kort og en maske.';
 const notice = ['preact', 'htm', 'uqr', 'space-grotesk', 'dm-sans', 'dm-mono', 'atkinson-hyperlegible-next'].map(n => { const t = read(`lisenser/${n}.txt`).toString(); return `${n}: ${(t.match(/Copyright \(?[^\n]*\d{4}[^\n]*/) ?? [''])[0].trim()} ${n === 'preact' || n === 'uqr' ? 'MIT' : n === 'htm' ? 'Apache-2.0' : 'SIL OFL 1.1'}`; }).join('\n').replace(/--/g, '-');
 page = page.replace(/(<title>[^<]*<\/title>\n)/, (_, t) => `${t}<meta name="claude:search" content="${about}">\n<!-- Lisenser\n${notice}\n-->\n`);
 mkdirSync(root + 'dist', { recursive: true }); writeFileSync(root + 'dist/dekkord.html', page);

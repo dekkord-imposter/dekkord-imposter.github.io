@@ -1,14 +1,12 @@
 // Ordpakker: identitet, utvalg, trekning og import. Ingen DOM her.
 import { BANK } from './wordbank.js';
+import { BANK_EN } from './wordbank.en.js';
+import { lang, live, t } from './lang.js';
+import { LEVEL_NAMES } from './rules.js';
 
-export const LEVELS = [
-  { id: 'lett', name: 'Lett' },
-  { id: 'normal', name: 'Normal' },
-  { id: 'vanskelig', name: 'Vanskelig' },
-  { id: 'ekstrem', name: 'Ekstrem' },
-];
+export const LEVELS = Object.entries(LEVEL_NAMES).map(([id, name]) => live({ id, name }, 'name'));
 export const LEVEL_IDS = LEVELS.map(l => l.id);
-export const levelName = id => LEVELS.find(l => l.id === id)?.name ?? 'Normal';
+export const levelName = id => (LEVELS.find(l => l.id === id) ?? LEVELS[1]).name;
 export const MAX_WORD = 40;
 
 // Rydder mellomrom og usynlige tegn, men beholder skrivemåten.
@@ -26,21 +24,24 @@ export const wordId = a => 'o:' + norm(a);
 
 const slug = s => norm(s).replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-');
 
-export const BUILTIN = BANK.split('\n').map(line => {
-  const [name, ...pairs] = line.split('|');
+// De engelske linjene begynner med ID-en til kategorien. Den er lik i begge språk når kategorien er den samme, så et utvalg tåler at språket byttes.
+const read = bank => bank.split('\n').map(line => {
+  const [head, ...pairs] = line.split('|'), [name, id = slug(name)] = head.split(':').reverse();
   return {
-    id: slug(name), name, type: 'par', builtin: true,
+    id, name, type: 'par', builtin: true,
     items: pairs.map((p, i) => {
       const [a, b] = p.split('/');
       return { id: pairId(a, b), a, b, level: LEVEL_IDS[Math.floor(i / 2)], okA: [], okB: [] };
     }),
   };
 });
+export const BUILTIN = read(BANK), BUILTIN_EN = read(BANK_EN);
+export const builtin = (l = lang()) => l === 'en' ? BUILTIN_EN : BUILTIN;
 
 // Slår sammen innebygde pakker, brukerens justeringer og egne pakker.
-export function buildCatalog({ custom = [], edits = {} } = {}) {
-  const builtin = BUILTIN.map(p => ({ ...p, items: p.items.map(i => ({ ...i, ...(edits[i.id] ?? {}) })) }));
-  return [...builtin, ...custom.map(p => ({ ...p, builtin: false }))];
+export function buildCatalog({ custom = [], edits = {}, sprak = lang() } = {}) {
+  const own = builtin(sprak).map(p => ({ ...p, items: p.items.map(i => ({ ...i, ...(edits[i.id] ?? {}) })) }));
+  return [...own, ...custom.map(p => ({ ...p, builtin: false }))];
 }
 
 export const packIds = (catalog, packs) => packs === 'alle' ? catalog.map(p => p.id) : packs.filter(id => catalog.some(p => p.id === id));
@@ -114,20 +115,20 @@ export function hintProblem(text, earlier = []) {
   if (earlier.some(h => norm(h) === norm(t))) return 'gjentatt';
   return null;
 }
-export const HINT_PROBLEMS = {
+export const HINT_PROBLEMS = live({
   tomt: 'Skriv ett ord.',
   flere: 'Bruk bare ett ord.',
   gjentatt: 'Dette hintet er brukt. Finn på et nytt.',
-};
+}, 'tomt', 'flere', 'gjentatt');
 
 export function checkItem({ a, b }, type = 'par', existing = []) {
   a = clean(a); b = clean(b);
-  if (!a || (type === 'par' && !b)) return type === 'par' ? 'Paret mangler et ord.' : 'Linjen er tom.';
-  if (a.length > MAX_WORD || b.length > MAX_WORD) return `Et ord kan ha høyst ${MAX_WORD} tegn.`;
-  if (type === 'par' && norm(a) === norm(b)) return 'De to ordene er like.';
+  if (!a || (type === 'par' && !b)) return type === 'par' ? t`Paret mangler et ord.` : t`Linjen er tom.`;
+  if (a.length > MAX_WORD || b.length > MAX_WORD) return t`Et ord kan ha høyst ${MAX_WORD} tegn.`;
+  if (type === 'par' && norm(a) === norm(b)) return t`De to ordene er like.`;
   const id = type === 'par' ? pairId(a, b) : wordId(a);
   const twin = existing.find(i => i.id === id);
-  if (twin) return type === 'par' && norm(twin.a) !== norm(a) ? 'Paret finnes fra før, i omvendt rekkefølge.' : (type === 'par' ? 'Paret finnes fra før.' : 'Ordet finnes fra før.');
+  if (twin) return type === 'par' && norm(twin.a) !== norm(a) ? t`Paret finnes fra før, i omvendt rekkefølge.` : (type === 'par' ? t`Paret finnes fra før.` : t`Ordet finnes fra før.`);
   return null;
 }
 
@@ -152,46 +153,46 @@ export function parseImport(text, catalog = []) {
     pack.items.push(item); seen[pack.type].push(item);
   };
   const packFor = (name, type) => {
-    name = clean(name).slice(0, 40) || (type === 'par' ? 'Egne par' : 'Mr. White-ord');
+    name = clean(name).slice(0, 40) || (type === 'par' ? t`Egne par` : t`Mr. White-ord`);
     let p = packs.find(x => norm(x.name) === norm(name) && x.type === type);
     if (!p) packs.push(p = { name, type, items: [] });
     return p;
   };
   const src = String(text ?? '').trim();
-  if (!src) return { packs, count: 0, problems: [{ where: 'Fil', text: '', why: 'Det er ingenting å importere.' }] };
+  if (!src) return { packs, count: 0, problems: [{ where: t`Fil`, text: '', why: t`Det er ingenting å importere.` }] };
   if (/^[{[]/.test(src)) {
     let data;
-    try { data = JSON.parse(src); } catch { return { packs, count: 0, problems: [{ where: 'Fil', text: '', why: 'Filen er ikke gyldig JSON.' }] }; }
+    try { data = JSON.parse(src); } catch { return { packs, count: 0, problems: [{ where: t`Fil`, text: '', why: t`Filen er ikke gyldig JSON.` }] }; }
     const list = Array.isArray(data) ? data : Array.isArray(data.pakker) ? data.pakker : [data];
     list.forEach((p, pi) => {
       const type = p?.type === 'enkel' ? 'enkel' : 'par';
       const rows = p && (type === 'par' ? p.par : p.ord);
-      if (!Array.isArray(rows)) { problems.push({ where: `Pakke ${pi + 1}`, text: clean(p?.navn).slice(0, 60), why: 'Pakken mangler en liste med ord.' }); return; }
+      if (!Array.isArray(rows)) { problems.push({ where: t`Pakke ${pi + 1}`, text: clean(p?.navn).slice(0, 60), why: t`Pakken mangler en liste med ord.` }); return; }
       const pack = packFor(p.navn, type);
       rows.slice(0, 3000).forEach((r, ri) => {
-        const where = `${pack.name}, linje ${ri + 1}`;
+        const where = t`${pack.name}, linje ${ri + 1}`;
         if (typeof r === 'string') { const [a, b] = type === 'par' ? r.split('/') : [r]; return add(pack, { a, b }, where); }
-        if (!r || typeof r !== 'object') return problems.push({ where, text: '', why: 'Linjen kan ikke leses.' });
+        if (!r || typeof r !== 'object') return problems.push({ where, text: '', why: t`Linjen kan ikke leses.` });
         add(pack, { a: r.a ?? r.ord, b: r.b, level: r.niva, okA: r.godkjentA ?? r.godkjent, okB: r.godkjentB }, where);
       });
     });
   } else {
     src.split(/\r?\n/).slice(0, 3000).forEach((line, li) => {
       if (!clean(line)) return;
-      const where = `Linje ${li + 1}`;
+      const where = t`Linje ${li + 1}`;
       if (line.includes('|')) {
         const [name, ...cells] = line.split('|');
         const pack = packFor(name, 'par');
         cells.forEach((c, i) => {
           const parts = c.split('/');
-          if (parts.length !== 2) return problems.push({ where, text: clean(c).slice(0, 90), why: 'Skriv paret som «Hund/Katt».' });
+          if (parts.length !== 2) return problems.push({ where, text: clean(c).slice(0, 90), why: t`Skriv paret som «Hund/Katt».` });
           add(pack, { a: parts[0], b: parts[1], level: cells.length === 8 ? LEVEL_IDS[Math.floor(i / 2)] : 'normal' }, where);
         });
       } else {
         const parts = line.split('/');
-        if (parts.length > 2) return problems.push({ where, text: clean(line).slice(0, 90), why: 'Skriv paret som «Hund/Katt».' });
-        if (parts.length === 2) add(packFor('Egne par', 'par'), { a: parts[0], b: parts[1] }, where);
-        else add(packFor('Mr. White-ord', 'enkel'), { a: parts[0] }, where);
+        if (parts.length > 2) return problems.push({ where, text: clean(line).slice(0, 90), why: t`Skriv paret som «Hund/Katt».` });
+        if (parts.length === 2) add(packFor(t`Egne par`, 'par'), { a: parts[0], b: parts[1] }, where);
+        else add(packFor(t`Mr. White-ord`, 'enkel'), { a: parts[0] }, where);
       }
     });
   }

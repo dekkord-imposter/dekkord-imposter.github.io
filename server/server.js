@@ -6,10 +6,11 @@ import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Room, RoomError } from './room.js';
+import { inLang, late } from '../js/core/lang.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.apk': 'application/vnd.android.package-archive', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8' };
-const PUBLIC = /^(index\.html|spill\.html|sw\.js|manifest\.webmanifest|(css|js|fonts|icons|nettside|last-ned)\/[\w./-]+)$/;
+const PUBLIC = /^(index\.html|spill\.html|sw\.js|manifest\.webmanifest|(css|js|fonts|icons|nettside|last-ned)\/[\w./-]+|en\/index\.html)$/;
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
 const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789';
 const secure = n => randomInt(n), rng = () => randomInt(2 ** 32) / 2 ** 32, hash = t => createHash('sha256').update(t).digest('hex');
@@ -39,12 +40,12 @@ export function createDekkord({ allowFixture = false, beat = 10000, tick = 1000,
   }
   const json = (res, status, data) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)); };
 
-  async function api(req, res, path, ip) {
+  async function api(req, res, path, ip, l) {
     if (path === 'status' && req.method === 'GET') { const lan = /^(localhost|127\.|\[::1\])/.test(req.headers.host ?? '') ? lanAddress() : null; return json(res, 200, { dekkord: 1, lan: lan ? `http://${lan}:${req.socket.localPort}/` : null }); }
     if (path === 'rooms' && req.method === 'POST') {
       limit('lag' + ip, 20, 60000); if (rooms.size >= maxRooms) throw new RoomError('fullt', 'Det er for mange rom akkurat nå. Prøv igjen senere.', 503);
       const b = await body(req, 4096); let code; do code = Array.from({ length: 5 }, () => LETTERS[secure(LETTERS.length)]).join(''); while (rooms.has(code));
-      const room = new Room(code, { rng, allowFixture, grace, hostGrace }), token = randomBytes(24).toString('hex'), m = room.join({ name: String(b.name ?? ''), tokenHash: hash(token) });
+      const room = new Room(code, { rng, allowFixture, grace, hostGrace }), token = randomBytes(24).toString('hex'), m = room.join({ name: String(b.name ?? ''), tokenHash: hash(token), lang: l });
       rooms.set(code, room); return json(res, 201, { code, id: m.id, token });
     }
     const [, code, what] = /^rooms\/([A-Za-z0-9]{1,8})\/(join|stream|do)$/.exec(path) ?? [];
@@ -52,7 +53,7 @@ export function createDekkord({ allowFixture = false, beat = 10000, tick = 1000,
     if (what === 'join') limit('bli' + ip, 60, 60000);
     const room = rooms.get(code.toUpperCase()); if (!room) throw new RoomError('kode', 'Fant ikke noe rom med denne koden.', 404);
     if (what === 'join' && req.method === 'POST') {
-      const b = await body(req, 4096), token = randomBytes(24).toString('hex'), m = room.join({ name: String(b.name ?? ''), tokenHash: hash(token) });
+      const b = await body(req, 4096), token = randomBytes(24).toString('hex'), m = room.join({ name: String(b.name ?? ''), tokenHash: hash(token), lang: l });
       push(room); return json(res, 201, { code: room.code, id: m.id, token });
     }
     const token = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization ?? '')?.[1], me = token && room.members.find(m => m.tokenHash === hash(token));
@@ -60,34 +61,35 @@ export function createDekkord({ allowFixture = false, beat = 10000, tick = 1000,
     if (what === 'stream' && req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
       const set = streams.get(room.code) ?? new Set(), s = { id: me.id, res }; streams.set(room.code, set);
-      const mine = [...set].filter(x => x.id === me.id); if (mine.length >= 4) mine[0].res.end();
+      room.speak(me.id, l); const mine = [...set].filter(x => x.id === me.id); if (mine.length >= 4) mine[0].res.end();
       set.add(s); room.connect(me.id); push(room);
       res.on('error', () => {}); res.on('close', () => { set.delete(s); room.disconnect(me.id); push(room); }); return;
     }
-    if (what === 'do' && req.method === 'POST') { limit('do' + me.id, 60, 5000); const a = await body(req, 600000); room.do(me.id, a); push(room); return json(res, 200, { ok: true }); }
+    if (what === 'do' && req.method === 'POST') { limit('do' + me.id, 60, 5000); const a = await body(req, 600000); room.speak(me.id, l); room.do(me.id, a); push(room); return json(res, 200, { ok: true }); }
     throw new RoomError('metode', 'Metoden støttes ikke.', 405);
   }
 
   const server = createServer(async (req, res) => {
     const ip = (trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()) || req.socket.remoteAddress;
     res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'no-referrer');
+    const l = new URLSearchParams(req.url.split('?')[1] ?? '').get('l') ?? undefined, msg = m => inLang(l, () => late(m));
     try {
       const path = normalize(decodeURIComponent(req.url.split('?')[0])).split(sep).join('/').replace(/^\/+/, '');
       if (path.startsWith('api/')) {
         // Spillet kan ligge på en annen adresse enn serveren. Tilgangen ligger i en egen hodelinje, aldri i kapsler.
         res.setHeader('access-control-allow-origin', '*'); res.setHeader('access-control-allow-headers', 'authorization, content-type'); res.setHeader('access-control-max-age', '600');
         if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-        return await api(req, res, path.slice(4), ip);
+        return await api(req, res, path.slice(4), ip, l);
       }
-      const file = path === '' || path === '.' ? 'spill.html' : path === 'spill' ? 'spill.html' : path; // Serveradressen går rett til spillet.
+      const file = path === '' || path === '.' ? 'spill.html' : path === 'spill' ? 'spill.html' : path === 'en/' ? 'en/index.html' : path; // Serveradressen går rett til spillet.
       if (!['GET', 'HEAD'].includes(req.method) || !PUBLIC.test(file)) { res.writeHead(404); return res.end('Fant ikke siden.'); }
       let data = await readFile(join(ROOT, file)); if (file === 'spill.html') data = String(data).replace(/(name="dekkord-server" content=")[^"]*/, '$1'); // Denne serveren er spillserveren.
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache', 'content-security-policy': CSP }); res.end(req.method === 'HEAD' ? undefined : data);
     } catch (e) {
       if (res.headersSent) return res.end();
-      if (e instanceof RoomError) return json(res, e.status, { error: e.code, message: e.message });
+      if (e instanceof RoomError) return json(res, e.status, { error: e.code, message: msg(e.message) });
       if (e?.code === 'ENOENT' || e instanceof URIError) { res.writeHead(404); return res.end('Fant ikke siden.'); }
-      console.error('Uventet feil i serveren:', e?.name); json(res, 500, { error: 'feil', message: 'Noe gikk galt på serveren.' }); // Aldri spilldata i loggen.
+      console.error('Uventet feil i serveren:', e?.name); json(res, 500, { error: 'feil', message: msg('Noe gikk galt på serveren.') }); // Aldri spilldata i loggen.
     }
   });
   server.on('close', () => timers.forEach(clearInterval));

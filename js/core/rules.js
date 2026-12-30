@@ -1,4 +1,5 @@
 // Roller, moduser og gyldige oppsett. Ingen DOM her.
+import { lang, live, say, t } from './lang.js';
 
 export const ROLES = {
   sivil:    { name: 'Sivil',        plural: 'sivile',          team: 'sivil' },
@@ -10,6 +11,7 @@ export const ROLES = {
   narr:     { name: 'Narr',         plural: 'Narrer',          team: 'alene' },
   jeger:    { name: 'Dusørjeger',   plural: 'Dusørjegere',     team: 'alene' },
 };
+Object.values(ROLES).forEach(r => live(r, 'name', 'plural'));
 export const SPECIAL = ['imposter', 'mrwhite', 'agent', 'muldvarp', 'livvakt', 'narr', 'jeger'];
 export const isBad = role => ROLES[role]?.team === 'bedrager';
 const hasAlt = c => (c.imposter ?? 0) + (c.agent ?? 0) + (c.muldvarp ?? 0) > 0;
@@ -59,9 +61,10 @@ export const MODES = [
   { id: 'tull', name: 'Alle er Mr. White', tab: 'spesial', min: 3, line: 'Dere vet at ingen har ord, og bløffer likevel.',
     how: 'Alle får beskjed om at de er Mr. White. Etter én hintrunde og én avstemning kommer sannheten. Ingen poeng.',
     auto: n => ({ mrwhite: n }), edit: [], blind: false, joke: true },
-];
+].map(m => live(m, 'name', 'line', 'how'));
 export const modeById = id => MODES.find(m => m.id === id) ?? MODES[2];
 
+export const LEVEL_NAMES = { lett: 'Lett', normal: 'Normal', vanskelig: 'Vanskelig', ekstrem: 'Ekstrem' };
 export const DEFAULT_RULES = {
   mode: 'blandet', counts: null, lightning: false, blind: null,
   order: 'bord', category: 'hemmelig', whiteTip: false,
@@ -87,49 +90,49 @@ const sum = c => SPECIAL.reduce((t, r) => t + (c[r] ?? 0), 0);
 export const badCount = c => SPECIAL.filter(isBad).reduce((t, r) => t + (c[r] ?? 0), 0);
 export const civCount = (c, n) => n - sum(c);
 
-const NUM = ['ingen', 'én', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti'];
-export const num = n => NUM[n] ?? String(n);
-const more = k => `${num(k)} spiller${k === 1 ? '' : 'e'}`;
+const NUM = { nb: ['ingen', 'én', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti'], en: ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'] };
+export const num = n => NUM[lang()][n] ?? String(n);
+const more = k => k === 1 ? t`${num(k)} spiller` : t`${num(k)} spillere`;
 
 // Gir null når oppsettet kan startes, ellers en forklaring som sier hva som må endres.
 export function setupProblem(rules, n) {
   const m = modeById(rules.mode);
-  if (n < 3) return `Dere må være minst tre. Legg til ${more(3 - n)}.`;
-  if (n > 20) return `Dere kan være høyst 20. Fjern ${more(n - 20)}.`;
-  if (n < m.min) return `${m.name} krever minst ${num(m.min)} spillere. Legg til ${more(m.min - n)} eller velg en annen modus.`;
+  if (n < 3) return t`Dere må være minst tre. Legg til ${more(3 - n)}.`;
+  if (n > 20) return t`Dere kan være høyst 20. Fjern ${more(n - 20)}.`;
+  if (n < m.min) return t`${m.name} krever minst ${num(m.min)} spillere. Legg til ${more(m.min - n)} eller velg en annen modus.`;
   if (m.joke || !m.auto) return null;
   return countsProblem(resolveCounts(rules, n), n, m);
 }
 export function countsProblem(c, n, m = {}) {
   const bad = badCount(c), civ = civCount(c, n);
-  if (m.id === 'klassisk' || m.id === 'blind') { if (!c.imposter) return 'Velg minst én Imposter.'; }
-  if (m.id === 'mrwhite' && !c.mrwhite) return 'Velg minst én Mr. White.';
-  if (m.id === 'muldvarp' && !(c.imposter && c.muldvarp)) return 'Velg minst én Imposter og én Muldvarp.';
-  if (m.id === 'narr' && !(c.imposter && c.narr)) return 'Velg minst én Imposter og én Narr.';
-  if (m.id === 'dusor' && !(c.imposter && c.jeger)) return 'Velg minst én Imposter og én Dusørjeger.';
-  if (m.id === 'agent' && !c.agent) return 'Velg minst én Dobbeltagent.';
-  if (m.id === 'livvakt' && !c.livvakt) return 'Velg minst én Livvakt.';
-  if (!bad) return 'Velg minst én bedrager.';
-  if (c.agent && n < 5) return `Dobbeltagent krever minst fem spillere. Legg til ${more(5 - n)}.`;
-  if (c.agent && !c.imposter) return 'En Dobbeltagent trenger minst én Imposter.';
-  if (c.livvakt && !c.imposter) return 'En Livvakt trenger minst én Imposter å passe på.';
+  if (m.id === 'klassisk' || m.id === 'blind') { if (!c.imposter) return t`Velg minst én Imposter.`; }
+  if (m.id === 'mrwhite' && !c.mrwhite) return t`Velg minst én Mr. White.`;
+  if (m.id === 'muldvarp' && !(c.imposter && c.muldvarp)) return t`Velg minst én Imposter og én Muldvarp.`;
+  if (m.id === 'narr' && !(c.imposter && c.narr)) return t`Velg minst én Imposter og én Narr.`;
+  if (m.id === 'dusor' && !(c.imposter && c.jeger)) return t`Velg minst én Imposter og én Dusørjeger.`;
+  if (m.id === 'agent' && !c.agent) return t`Velg minst én Dobbeltagent.`;
+  if (m.id === 'livvakt' && !c.livvakt) return t`Velg minst én Livvakt.`;
+  if (!bad) return t`Velg minst én bedrager.`;
+  if (c.agent && n < 5) return t`Dobbeltagent krever minst fem spillere. Legg til ${more(5 - n)}.`;
+  if (c.agent && !c.imposter) return t`En Dobbeltagent trenger minst én Imposter.`;
+  if (c.livvakt && !c.imposter) return t`En Livvakt trenger minst én Imposter å passe på.`;
   if (civ <= bad) {
     const need = bad + 1 - civ;
-    return `Det må være flere sivile enn bedragere. Legg til ${more(need)} eller fjern én spesialrolle.`;
+    return t`Det må være flere sivile enn bedragere. Legg til ${more(need)} eller fjern én spesialrolle.`;
   }
   return null;
 }
 
 export function countsText(c, n) {
-  if (!c) return 'Antallet er hemmelig';
-  const parts = [`${civCount(c, n)} ${civCount(c, n) === 1 ? 'sivil' : 'sivile'}`];
+  if (!c) return t`Antallet er hemmelig`;
+  const civ = civCount(c, n), parts = [`${civ} ${civ === 1 ? t`sivil` : ROLES.sivil.plural}`];
   for (const r of SPECIAL) if (c[r]) parts.push(`${c[r]} ${c[r] === 1 ? ROLES[r].name : ROLES[r].plural}`);
   return parts.join(' · ');
 }
 
 // I Blandet med tre eller fire er det bare plass til én bedrager. Da trekkes det om det blir Imposter eller Mr. White.
 export const eitherBad = (rules, n) => rules.mode === 'blandet' && !rules.counts && n < 5;
-export const rosterText = (rules, n) => eitherBad(rules, n) ? `${n - 1} sivile · 1 Imposter eller Mr. White` : countsText(resolveCounts(rules, n), n);
+export const rosterText = (rules, n) => eitherBad(rules, n) ? t`${n - 1} sivile · 1 Imposter eller Mr. White` : countsText(resolveCounts(rules, n), n);
 
 export function chaosCounts(n, rng, { special = false } = {}) {
   const maxBad = Math.min(Math.ceil(n / 2) - 1, Math.max(2, Math.round(n / 3)));
@@ -170,31 +173,32 @@ export function assignRoles(ids, counts, rng, past = []) {
   return roles;
 }
 
-const sec = s => s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} sek`;
-export const secText = s => s ? sec(s) : 'Av';
+const sec = s => s >= 60 && s % 60 === 0 ? `${s / 60} min` : t`${s} sek`;
+export const secText = s => s ? sec(s) : t`Av`;
 
-// Én linje om hva et regelsett endrer.
-export function rulesSummary(r, packCount) {
-  const d = DEFAULT_RULES, out = [modeById(r.mode).name];
-  if (r.simple) out.push('enkel runde');
-  else if (r.lightning) out.push('lynrunde');
-  else if (r.hintTime) out.push(`${r.hintTime} sek per hint`);
-  if (r.series) out.push(`serie på ${r.series}`);
-  if (r.packs !== 'alle') out.push(packCount != null ? `${packCount} ${packCount === 1 ? 'ordpakke' : 'ordpakker'}` : 'utvalgte ordpakker');
-  if (String(r.levels) !== String(d.levels)) out.push(r.levels.length === 4 ? 'alle nivåer' : 'nivå ' + r.levels.map(l => ({ lett: 'lett', normal: 'normal', vanskelig: 'vanskelig', ekstrem: 'ekstrem' }[l])).join(' og '));
-  if (r.discussTime !== d.discussTime) out.push(r.discussTime ? `${sec(r.discussTime)} diskusjon` : 'fri diskusjon');
-  if (r.voteTime && !r.simple) out.push(`${r.voteTime} sek per stemme`);
-  if (r.order !== d.order) out.push('tilfeldig rekkefølge');
-  if (r.category !== d.category) out.push('åpen kategori');
-  if (r.whiteTip) out.push('tips til Mr. White');
-  if (!r.revealRoles) out.push('skjulte roller');
-  if (!r.whiteCanStart) out.push('Mr. White starter ikke');
-  if (r.namedVotes && !r.simple) out.push('stemmer med navn');
-  if (r.hintLog && !r.simple) out.push('hintlogg');
-  if (r.joke) out.push('mulig tullerunde');
-  if (r.chaosSpecial && r.mode === 'kaos') out.push('alle roller i Kaos');
-  return out.join(', ');
+// Hva et regelsett endrer, som korte biter. «oppsett» er det som alt står i radene for modus, ordpakker og nivå.
+export function ruleParts(r, packCount) {
+  const d = DEFAULT_RULES, out = [], add = (on, text, oppsett = false) => { if (on) out.push({ text: text(), oppsett }); };
+  add(r.simple, () => t`enkel runde`, true);
+  add(!r.simple && r.lightning, () => t`lynrunde`);
+  add(!r.simple && !r.lightning && r.hintTime, () => t`${r.hintTime} sek per hint`);
+  add(r.series, () => t`serie på ${r.series}`);
+  add(r.packs !== 'alle', () => packCount == null ? t`utvalgte ordpakker` : packCount === 1 ? t`${packCount} ordpakke` : t`${packCount} ordpakker`, true);
+  add(String(r.levels) !== String(d.levels), () => r.levels.length === 4 ? t`alle nivåer` : t`nivå ${r.levels.map(l => say(LEVEL_NAMES[l]).toLowerCase()).join(t` og `)}`, true);
+  add(r.discussTime !== d.discussTime, () => r.discussTime ? t`${sec(r.discussTime)} diskusjon` : t`fri diskusjon`);
+  add(r.voteTime && !r.simple, () => t`${r.voteTime} sek per stemme`);
+  add(r.order !== d.order, () => t`tilfeldig rekkefølge`);
+  add(r.category !== d.category, () => t`åpen kategori`);
+  add(r.whiteTip, () => t`tips til Mr. White`);
+  add(!r.revealRoles, () => t`skjulte roller`);
+  add(!r.whiteCanStart, () => t`Mr. White starter ikke`);
+  add(r.namedVotes && !r.simple, () => t`stemmer med navn`);
+  add(r.hintLog && !r.simple, () => t`hintlogg`);
+  add(r.joke, () => t`mulig tullerunde`);
+  add(r.chaosSpecial && r.mode === 'kaos', () => t`alle roller i Kaos`);
+  return out;
 }
+export const rulesSummary = (r, packCount) => [modeById(r.mode).name, ...ruleParts(r, packCount).map(x => x.text)].join(', ');
 
 // Rydder ukjente og ugyldige verdier, for eksempel fra eldre lagring eller fra nettet.
 export function sanitizeRules(raw = {}) {

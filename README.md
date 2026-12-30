@@ -1,6 +1,6 @@
 # DEKKORD Premium
 
-Norsk Imposter-spill for 3 til 20 venner. Mobilen går rundt, alle får et hemmelig ord, og noen får et litt annet ord eller ikke noe ord i det hele tatt. Alt er åpent fra start.
+Imposter-spill på norsk og engelsk for 3 til 20 venner. Spill på https://dekkord-imposter.github.io/. Mobilen går rundt, alle får et hemmelig ord, og noen får et litt annet ord eller ikke noe ord i det hele tatt. Alt er åpent fra start.
 
 ## Spill på én mobil
 
@@ -49,7 +49,17 @@ Du kan også kjøre `server/server.js` selv på en maskin med offentlig `https`-
 
 - Tekst og innhold står i `index.html`. Stil, prøvekort og bilder ligger i `nettside/`.
 - `last-ned/DEKKORD.apk` er Android-appen. Legg inn en ny fil der når du har bygget en ny versjon.
-- `node tools/delebilde.mjs` lager bildet som vises når noen deler lenken.
+- `node tools/delebilde.mjs` lager bildene som vises når noen deler lenken, og `node tools/sidebilder.mjs` lager skjermbildene.
+
+## Norsk og engelsk
+
+Første gang velger spilleren språk. Valget lagres på enheten (`dekkord:1:lang`), deles av nettsiden og spillet, og kan byttes i innstillingene.
+
+- Teksten i koden er norsk og skrives som t`…`. `js/core/en.js` har den engelske teksten til hver av dem. Mangler en tekst, feiler `npm test`.
+- `js/core/wordbank.js` og `js/core/wordbank.en.js` har ordene. De engelske parene er egne par, ikke oversettelser.
+- Egne ordpakker hører til språket de ble laget på.
+- På nett får hver spiller sitt eget språk. Ordene følger språket til verten.
+- `en/index.html` lages av `npm run build` fra `index.html`. Den engelske teksten står i `tools/side-en.mjs`.
 
 ## Slik trekkes rollene
 

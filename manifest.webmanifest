@@ -1,7 +1,7 @@
 {
   "name": "DEKKORD Premium",
   "short_name": "DEKKORD",
-  "description": "Norsk Imposter-spill for vennegjenger. Virker uten nett.",
+  "description": "Imposter-spill for vennegjenger. An Imposter game for friends. Norsk + English.",
   "id": "./",
   "start_url": "spill.html",
   "scope": "./",
