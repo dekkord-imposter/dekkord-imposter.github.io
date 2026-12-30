@@ -10,6 +10,7 @@ export const seriesDone = s => !!s && s.length > 0 && s.games.length >= s.length
 
 // Samme parti telles bare én gang, selv om resultatet åpnes på nytt.
 export function countGame(series, game) {
+  if (game.result?.winner === 'ingen') return series; // Partiet stoppet fordi noen måtte gå.
   if (game.joke) return game.result && !series.jokeDone && series.jokeAfter != null ? { ...series, jokeDone: true } : series;
   if (!game.result || series.games.includes(game.id) || seriesDone(series)) return series;
   const scores = { ...series.scores };

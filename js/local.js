@@ -97,10 +97,17 @@ export function play(type, extra = {}) {
 
 function finish(game, live) {
   const rec = makeRecord(game, { groupId: live.groupId, seriesId: live.seriesId });
-  set('history', addRecord(db.history, rec));
+  const stopped = rec.winner === 'ingen'; if (!stopped) set('history', addRecord(db.history, rec)); // Et parti som måtte stoppe, teller ikke.
   if (live.seriesId && db.series?.id === live.seriesId) set('series', countGame(db.series, game));
   set('live', null); // Det midlertidige partiet tømmes. Bare avtalt historikk blir igjen.
-  sound('seier'); buzz([20, 60, 20]);
-  nav.root('resultat', { id: rec.id, fresh: true });
+  sound(stopped ? 'kort' : 'seier'); buzz([20, 60, 20]);
+  nav.root('resultat', { id: rec.id, fresh: true, ...(stopped ? { rec } : {}) });
+}
+// Navnet følger med til neste parti og til gjengen.
+export function renameLocal(pid, name) {
+  if (!play('rename', { pid, name })) return false;
+  const fresh = db.live.game.players.find(p => p.id === pid).name, put = ps => ps.map(p => p.id === pid ? { ...p, name: fresh } : p);
+  patch('draft', { players: put(db.draft.players) }); set('groups', db.groups.map(g => ({ ...g, players: put(g.players) })));
+  return true;
 }
 export function abortLocal() { set('live', null); }

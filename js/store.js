@@ -82,7 +82,7 @@ if (db.lang) chooseLang(db.lang); // Valgt på nettsiden rett før. Da skal navn
 export const askLang = () => { if (db.lang) set('lang', null); };
 
 /* ---------- vennegjenger ---------- */
-export const NAME_MAX = 24;
+export { NAME_MAX } from './core/game.js';
 export function saveGroup({ id, name, players }) {
   const g = { id: id ?? newId('g'), name: name.trim() || t`Gjengen`, players, at: Date.now() };
   set('groups', list => [g, ...list.filter(x => x.id !== g.id)]);

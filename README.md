@@ -43,6 +43,13 @@ Du kan også kjøre `server/server.js` selv på en maskin med offentlig `https`-
 
 «Spill på nett» vises bare når spillet får svar fra en ekte server.
 
+**Vertpanelet** er kronen oppe i hjørnet hos verten. Der kan verten hoppe over den alle venter på, ta en spiller ut av partiet, endre navn, gi vertrollen videre og fjerne noen fra rommet.
+
+- Verten ser aldri mer enn de andre. Rollen til en som er tatt ut, vises først når partiet er over.
+- Blir partiet avgjort av at noen måtte gå, stopper det uten vinner og uten poeng.
+- Den som er tatt ut, får ikke kort igjen før hen trykker på «Jeg er tilbake».
+- På én mobil ligger «Endre navn» og «Ta ut av partiet» under «Spillere» i spillmenyen.
+
 ## Nettsiden
 
 `index.html` er nettsiden om spillet, og `spill.html` er selve spillet. Spillserveren åpner spillet direkte. Uten nett viser begge adressene spillet.

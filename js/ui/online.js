@@ -4,24 +4,35 @@ import { Icon, Avatar, CardBack } from './art.js';
 import { Ballot, Bars, CardFace, Crowd, GuessForm, HintList, OutView, Ring, SecretCard, Stage, starterFor, TallyView, Timer, VoteClock, WrongView } from './play.js';
 import { party, RuleRows, RuleSummary, RuleSets, levelText } from './setup.js';
 import { Result } from './result.js';
-import { db, set, NAME_MAX } from '../store.js';
+import { db, patch, set, NAME_MAX } from '../store.js';
 import { modeById, setupProblem } from '../core/rules.js';
 import { lang, t } from '../core/lang.js';
 import { clean, hintProblem, HINT_PROBLEMS } from '../core/words.js';
 import { catalog, startProblem } from '../local.js';
 import { connect, createRoom, joinRoom, leave, net, probe, roomLink, send } from '../net.js';
 import { encode } from '../vendor/uqr.js';
+import { HostButton, HostPanel } from './vert.js';
 export { probe };
 
 const say = async p => { const r = await p; if (r?.error && !['gammel', 'fase', 'stemt'].includes(r.error)) toast(r.message); return !r?.error; };
 const doit = (type, extra) => say(send(type, extra));
 net.onGame = () => { if (nav.top.name !== 'nett') nav.root('nett'); };
+// Det verten gjør, sies fra til dem det gjelder.
+net.onNews = (v, was) => {
+  const name = x => x.members.find(m => m.id === x.me.id)?.name, gone = v.game?.id === was.game?.id ? (v.game?.out ?? []).filter(o => o.left && o.pid !== v.me.id && !was.game.out.some(x => x.pid === o.pid)) : [];
+  if (name(v) !== name(was) && !v.me.host) toast(t`Verten endret navnet ditt til ${name(v)}.`);
+  if (gone.length && v.status === 'spill') toast(t`${joinNames(gone.map(o => v.game.players.find(p => p.id === o.pid).name))} er tatt ut av partiet.`);
+  if (v.me.host && !was.me.host) { // Rommet beholder reglene sine når noen andre blir vert.
+    const known = catalog().map(p => p.id), packs = Array.isArray(v.rules.packs) ? v.rules.packs.filter(id => known.includes(id)) : v.rules.packs;
+    patch('draft', { rules: { ...v.rules, packs: packs.length ? packs : 'alle' } }); toast(t`Du er vert nå.`);
+  }
+};
 net.onGone = () => { toast(t`Du er ikke med i rommet lenger.`); if (nav.stack.some(r => r.name === 'nett')) nav.root('nett'); };
 
 export function Online({ code }) {
   const v = net.view; party.online = v ? v.members.length : null;
   useEffect(() => { if (db.net && net.state === 'av') connect(); if (/^#rom-/i.test(location.hash)) try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* samme */ } }, []);
-  const out = async () => { if (await ask({ title: t`Forlate rommet?`, text: v?.status === 'spill' ? t`Partiet kan ikke fortsette uten deg. Verten må avbryte det uten poeng.` : t`Du kan bli med igjen med den samme koden.`, yes: t`Forlat rommet`, no: t`Bli her`, danger: true })) { nav.root('hjem'); leave(); } };
+  const out = async () => { if (await ask({ title: t`Forlate rommet?`, text: v?.status === 'spill' ? t`Verten kan la partiet gå videre uten deg.` : t`Du kan bli med igjen med den samme koden.`, yes: t`Forlat rommet`, no: t`Bli her`, danger: true })) { nav.root('hjem'); leave(); } };
   if (!db.net) return html`<${Entry} code=${code} />`;
   if (!v) return html`<${Screen} title=${t`Spill på nett`} onBack=${out}><div class="play" style="display:grid;place-items:center;min-height:50vh;text-align:center"><div><h2 style="font-size:1.6rem">${t`Kobler til rom ${db.net.code}`}</h2><p style="margin-top:10px">${net.state === 'brutt' ? t`Får ikke kontakt med spillserveren. Vi prøver igjen.` : t`Et øyeblikk.`}</p></div></div><//>`;
   if (v.game && v.status !== 'lobby') return html`<${NetGame} v=${v} out=${out} />`;
@@ -49,26 +60,27 @@ const packsFor = rules => { const own = catalog().filter(p => !p.builtin); retur
 const startPack = (rules, extra = {}) => ({ custom: packsFor(rules), edits: db.edits, used: db.used.nett ?? [], fixture: globalThis.__DEKKORD_TEST__ ?? undefined, ...extra });
 
 function Lobby({ v, out }) {
-  const { host, ready } = v.me, r = host ? db.draft.rules : v.rules, m = modeById(r.mode), here = v.members.filter(x => x.on), wait = here.filter(x => !x.ready), problem = host ? startProblem(r, here.length)?.why : setupProblem(r, here.length);
-  const [share, setShare] = useState(false), [sheet, setSheet] = useState(null), rules = JSON.stringify(db.draft.rules), sent = useRef(null), box = useRef(); useGlide(box);
+  const { host, ready } = v.me, r = host ? db.draft.rules : v.rules, m = modeById(r.mode), here = v.members.filter(x => x.on && !x.rest), wait = here.filter(x => !x.ready), problem = host ? startProblem(r, here.length)?.why : setupProblem(r, here.length);
+  const [share, setShare] = useState(false), [panel, setPanel] = useState(false), [sheet, setSheet] = useState(null), rules = JSON.stringify(db.draft.rules), sent = useRef(null), box = useRef(); useGlide(box);
   useBack(out);
   useEffect(() => { if (host && sent.current !== rules) { sent.current = rules; if (rules !== JSON.stringify(v.rules)) doit('regler', { rules: db.draft.rules, written: v.written }); } }, [host, rules]);
   const start = async mix => { const x = await send('start', startPack(db.draft.rules, { mix })); if (x.error === 'brukt') setSheet('tomt'); else if (x.error) toast(x.message); };
   const link = roomLink(), copy = async () => { try { if (navigator.share) await navigator.share({ title: 'DEKKORD', text: t`Bli med i rom ${v.code}`, url: link }); else { await navigator.clipboard.writeText(link); toast(t`Lenken er kopiert.`); } } catch (e) { if (e.name !== 'AbortError') toast(t`Kunne ikke dele lenken. Bruk koden i stedet.`); } };
   const busy = v.status === 'spill', count = Math.max(here.length, m.min);
-  return html`<${Screen} title=${t`Venterom`} onBack=${out} right=${host && html`<${IconButton} n=${v.locked ? 'lock' : 'unlock'} label=${v.locked ? t`Åpne rommet` : t`Lås rommet`} cls="edge" onClick=${() => { doit('las', { on: !v.locked }); }} />`}
-    foot=${busy ? html`<p class="lead" style="text-align:center"><b>${t`Et parti er i gang. Du er med fra det neste.`}</b></p>` : host ? html`${problem ? html`<div class="warn"><${Icon} n="warn" /><span>${problem}</span></div>` : wait.length > 0 && html`<p class="note" style="text-align:center">${t`Venter på ${joinNames(wait.map(x => x.name))}`}</p>`}<${Button} arrow disabled=${!!problem || wait.length > 0} onClick=${() => start(false)}>${t`Del ut kort`}<//>` : html`<${Button} kind=${ready ? 'line' : 'main'} icon=${ready ? 'check' : null} onClick=${() => doit('klar', { on: !ready })}>${ready ? t`Du er klar` : t`Jeg er klar`}<//>`}>
+  return html`<${Screen} title=${t`Venterom`} onBack=${out} right=${host && html`<${HostButton} v=${v} open=${panel} onClick=${() => setPanel(true)} /><${IconButton} n=${v.locked ? 'lock' : 'unlock'} label=${v.locked ? t`Åpne rommet` : t`Lås rommet`} cls="edge" onClick=${() => { doit('las', { on: !v.locked }); }} />`}
+    foot=${v.me.rest ? html`<p class="note" style="text-align:center">${t`Du tar en pause og får ikke kort.`}</p><${Button} onClick=${() => doit('tilbake')}>${t`Jeg er tilbake`}<//>` : busy ? html`<p class="lead" style="text-align:center"><b>${t`Et parti er i gang. Du er med fra det neste.`}</b></p>` : host ? html`${problem ? html`<div class="warn"><${Icon} n="warn" /><span>${problem}</span></div>` : wait.length > 0 && html`<p class="note" style="text-align:center">${t`Venter på ${joinNames(wait.map(x => x.name))}`}</p>`}<${Button} arrow disabled=${!!problem || wait.length > 0} onClick=${() => start(false)}>${t`Del ut kort`}<//>` : html`<${Button} kind=${ready ? 'line' : 'main'} icon=${ready ? 'check' : null} onClick=${() => doit('klar', { on: !ready })}>${ready ? t`Du er klar` : t`Jeg er klar`}<//>`}>
     <${Net} v=${v} />
     <p class="note" style="text-align:center;margin-bottom:8px">${t`Romkode`}</p><div class="code" aria-label=${t`Romkode ${[...v.code].join(' ')}`}>${[...v.code].map(c => html`<span aria-hidden="true">${c}</span>`)}</div>
     ${v.locked ? html`<p class="note" style="text-align:center;margin-top:12px">${t`Rommet er låst. Ingen flere kan bli med.`}</p>` : html`<div class="pair" style="margin-top:10px"><${Button} kind="text" icon="share" onClick=${copy}>${t`Del lenken`}<//><${Button} kind="text" icon="qr" onClick=${() => setShare(true)}>${t`Vis QR-kode`}<//></div>`}
     <h2 class="sec">${here.length} ${here.length === 1 ? t`spiller` : t`spillere`}</h2>
-    <div class="picks" ref=${box}>${v.members.map(p => html`<div class="pl" key=${p.id} style="padding-left:14px"><${Avatar} p=${p} size="42" /><b style="flex:1;min-width:0;padding:10px 0;color:var(--head)">${p.name}${p.id === v.me.id ? t` (deg)` : ''}<small class="note" style="display:block;font-weight:400;margin-top:2px">${!p.on ? html`<${Away} left=${p.left} at=${net.at} />` : p.id === v.host ? t`Vert` : p.ready ? t`Klar` : t`Ikke klar ennå`}</small></b><i class=${cx('dot', p.on && 'on')} style="margin-right:14px" />${host && p.id !== v.me.id && !busy && html`<${IconButton} n="x" label=${t`Fjern ${p.name}`} onClick=${async () => { if (await ask({ title: t`Fjerne ${p.name}?`, yes: t`Fjern`, danger: true })) doit('fjern', { pid: p.id }); }} />`}</div>`)}</div>
+    <div class="picks" ref=${box}>${v.members.map(p => html`<div class="pl" key=${p.id} style="padding-left:14px"><${Avatar} p=${p} size="42" /><b style="flex:1;min-width:0;padding:10px 0;color:var(--head)">${p.name}${p.id === v.me.id ? t` (deg)` : ''}<small class="note" style="display:block;font-weight:400;margin-top:2px">${!p.on ? html`<${Away} left=${p.left} at=${net.at} />` : p.id === v.host ? t`Vert` : p.rest ? t`Tar pause` : p.ready ? t`Klar` : t`Ikke klar ennå`}</small></b><i class=${cx('dot', p.on && !p.rest && 'on')} style="margin-right:14px" />${host && p.id !== v.me.id && !busy && html`<${IconButton} n="x" label=${t`Fjern ${p.name}`} onClick=${async () => { if (await ask({ title: t`Fjerne ${p.name}?`, yes: t`Fjern`, danger: true })) doit('fjern', { pid: p.id }); }} />`}</div>`)}</div>
     <h2 class="sec">${t`Spillvalg`}</h2>
     ${(v.sprak ?? 'nb') !== lang() && html`<div class="warn" style="margin-bottom:12px"><${Icon} n="edit" /><span>${v.sprak === 'en' ? t`Ordene er på engelsk. Verten bestemmer språket på ordene.` : t`Ordene er på norsk. Verten bestemmer språket på ordene.`}</span></div>`}
     ${host && !busy ? html`<${RuleRows} /><${RuleSummary} n=${count} />
       <div class="panel" style="margin-top:12px"><${Choice} label=${t`Hint`} sub=${v.written ? t`Den som har tur, skriver ett ord. Alle ser det.` : t`Dere sier hintene høyt, rundt bordet eller på telefon.`} value=${v.written ? 'skriv' : 'si'} options=${[['si', t`Muntlig`], ['skriv', t`Skriftlig`]]} onChange=${x => doit('regler', { rules: db.draft.rules, written: x === 'skriv' })} /></div>
       <div class="pair" style="margin-top:8px"><${Button} kind="text" onClick=${() => nav.go('valg')}>${t`Flere valg`}<//><${Button} kind="text" onClick=${() => setSheet('sett')}>${t`Regelsett`}<//></div>`
       : html`<div class="panel"><div class="row"><span class="lab">${t`Modus`}</span><b>${m.name}</b></div>${!m.joke && html`<div class="row"><span class="lab">${t`Nivå`}</span><b>${levelText(r.levels)}</b></div>`}<div class="row"><span class="lab">${t`Hint`}</span><b>${v.written ? t`Skriftlig` : t`Muntlig`}</b></div><div class="row"><span class="lab">${t`Stemmer`}</span><b>${r.namedVotes ? t`Vises med navn` : t`Anonyme`}</b></div></div><p class="note" style="text-align:center;margin-top:10px">${m.how}</p>`}
+    ${panel && html`<${HostPanel} v=${v} onClose=${() => setPanel(false)} />`}
     ${share && html`<${Sheet} small title=${t`Rom ${v.code}`} onClose=${() => setShare(false)}><div style="display:grid;place-items:center;gap:14px;padding-bottom:14px"><${Qr} text=${link} /><p class="note" style="text-align:center;overflow-wrap:anywhere">${link}</p></div><//>`}
     ${sheet === 'sett' && html`<${RuleSets} onClose=${() => setSheet(null)} />`}
     ${sheet === 'tomt' && html`<${Sheet} small title=${t`Dere har spilt alle disse parene`} onClose=${() => setSheet(null)}><p>${t`Bland på nytt for å bruke de samme ordene igjen, eller velg flere ordpakker eller nivåer.`}</p><div class="stack gap"><${Button} onClick=${() => { setSheet(null); start(true); }}>${t`Bland på nytt`}<//><${Button} kind="line" onClick=${() => { setSheet(null); nav.go('pakker'); }}>${t`Velg flere`}<//></div><//>`}
@@ -78,26 +90,31 @@ const secs = ms => Math.max(0, Math.ceil(ms / 1000));
 const Away = ({ left, at }) => { const s = secs(left - (useNow(true, 500) - at)); return html`${s ? t`Frakoblet. Plassen holdes i ${s} sek.` : t`Frakoblet`}`; };
 
 // Forbindelse og spillere partiet venter på.
-function Net({ v, abort }) {
+function Net({ v, abort, without }) {
   const [wait, setWait] = useState(null), missing = v.game?.missing ?? [], now = useNow(missing.length > 0, 500);
   if (net.state !== 'pa') return html`<div class="warn banner" role="status"><${Icon} n="wifi" /><span>${t`Mistet kontakten. Kobler til igjen.`}</span></div>`;
   if (!missing.length || !abort) return null;
   const ps = missing.map(id => v.members.find(m => m.id === id) ?? { id, name: v.game.players.find(p => p.id === id)?.name, left: 0 }), left = Math.max(...ps.map(p => secs((p.left ?? 0) - (now - net.at)))), key = missing.join();
   if (left > 0) return html`<div class="warn banner" role="status"><${Icon} n="wifi" /><span>${t`${joinNames(ps.map(p => p.name))} er frakoblet. Plassen holdes i ${left} sekunder.`}</span></div>`;
-  if (wait === key || !v.me.host) return html`<div class="warn banner" role="status"><${Icon} n="wifi" /><span>${t`Venter på ${joinNames(ps.map(p => p.name))}. ${v.me.host ? t`Du kan avbryte fra menyen.` : t`Verten kan avbryte uten poeng.`}`}</span></div>`;
-  return html`<${Sheet} small title=${t`${joinNames(ps.map(p => p.name))} er borte`} onClose=${() => setWait(key)}><p>${t`Dere kan vente, eller avbryte uten poeng og dele ut nye kort til dem som er her.`}</p><div class="stack gap"><${Button} onClick=${() => abort(true)}>${t`Avbryt og del ut på nytt`}<//><${Button} kind="line" onClick=${() => setWait(key)}>${t`Vent litt til`}<//></div><//>`;
+  if (wait === key || !v.me.host) return html`<div class="warn banner" role="status"><${Icon} n="wifi" /><span>${t`Venter på ${joinNames(ps.map(p => p.name))}. ${v.me.host ? t`Du kan gå videre fra vertpanelet.` : t`Verten kan gå videre uten.`}`}</span></div>`;
+  return html`<${Sheet} small title=${t`${joinNames(ps.map(p => p.name))} er borte`} onClose=${() => setWait(key)}><p>${t`Partiet kan fortsette med dem som er igjen, eller dere kan begynne på nytt med nye kort.`}</p><div class="stack gap"><${Button} onClick=${() => without(missing)}>${t`Fortsett uten ${joinNames(ps.map(p => p.name))}`}<//><${Button} kind="line" onClick=${() => abort(true)}>${t`Avbryt og del ut på nytt`}<//><${Button} kind="line" onClick=${() => setWait(key)}>${t`Vent litt til`}<//></div><//>`;
 }
 
 function NetGame({ v, out }) {
-  const s = v.game, me = v.me, [menu, setMenu] = useState(false), key = s.key, last = useRef(null), busy = useRef(false);
+  const s = v.game, me = v.me, [menu, setMenu] = useState(false), [panel, setPanel] = useState(false), key = s.key, last = useRef(null), busy = useRef(false);
   const go = (act, extra = {}) => { if (busy.current && !['pause', 'resume', 'more'].includes(act)) return Promise.resolve(false); busy.current = true; return doit('spill', { act, key, ...extra }).finally(() => { busy.current = false; }); };
   const abort = async again => { setMenu(false); const x = await send('avbryt', { again }); if (x.error) { toast(x.message); if (again) send('lobby'); } };
+  const without = async ids => { for (const pid of ids) if (!await doit('taut', { pid })) return; };
   useWakeLock(true); useBack(() => v.status === 'spill' ? setMenu(true) : out());
-  useEffect(() => { if (last.current && last.current !== key) { if (s.phase === 'opptelling') sound('kort'); if (s.phase === 'resultat') sound('seier'); if (s.phase === 'hint' && s.order[s.step.i] === me.id) { sound('avslor'); buzz([20, 40, 20]); } } last.current = key; }, [key]);
+  useEffect(() => { if (last.current && last.current !== key) { if (s.phase === 'opptelling') sound('kort'); if (s.phase === 'resultat') sound(v.rec?.winner === 'ingen' ? 'kort' : 'seier'); if (s.phase === 'hint' && s.order[s.step.i] === me.id) { sound('avslor'); buzz([20, 40, 20]); } } last.current = key; }, [key]);
+  // Den som er tatt ut, sier selv fra når hen er tilbake.
+  if (me.rest) return html`<div class="netbar"><${Net} v=${v} /></div><${Stage} left=${t`Pause`} right=${t`Rom ${v.code}`} foot=${html`<${Button} onClick=${() => doit('tilbake')}>${t`Jeg er tilbake`}<//><${Button} kind="quiet" onClick=${out}>${t`Forlat rommet`}<//>`}>
+    <div class="mid"><${Avatar} p=${v.members.find(m => m.id === me.id)} size="112" /><h1 class="big">${t`Du tar en pause`}</h1><p class="sub">${t`Verten tok deg ut av partiet. Si fra når du er tilbake, så får du kort i neste parti.`}</p></div><//>`;
   if (v.rec) return html`<${Result} key=${v.rec.id} rec=${v.rec} fresh net=${{ series: v.series, leave: out }} actions=${me.host ? html`<${Button} arrow onClick=${async () => { const x = await send('start', startPack(v.rules, { again: true })); if (x.error) { toast(x.message); if (x.error !== 'nett') doit('lobby'); } }}>${v.series && !v.series.done ? t`Neste parti` : t`Spill igjen`}<//><${Button} kind="quiet" onClick=${() => doit('lobby')}>${t`Endre oppsett`}<//>` : html`<p class="lead" style="text-align:center;padding:10px 0">${t`${v.members.find(m => m.id === v.host)?.name ?? t`Verten`} starter neste parti.`}</p>`} />`;
-  const p = { v, s, me, go, menu: () => setMenu(true), clock: s.timer ? { total: s.timer.total, paused: s.timer.paused, left: now => Math.max(0, s.timer.paused ? s.timer.left : s.timer.left - (now - net.at)) } : null, P: id => s.players.find(x => x.id === id) };
+  const p = { v, s, me, go, menu: { open: () => setMenu(true), extra: me.host && html`<${HostButton} v=${v} open=${panel} onClick=${() => setPanel(true)} />` }, clock: s.timer ? { total: s.timer.total, paused: s.timer.paused, left: now => Math.max(0, s.timer.paused ? s.timer.left : s.timer.left - (now - net.at)) } : null, P: id => s.players.find(x => x.id === id) };
   const View = { utdeling: NDeal, hint: NHint, diskusjon: NTalk, avstemning: NVote, opptelling: NTally, forsvar: NDefense, eliminert: NOut, sistesjanse: NLast, feilgjett: NWrong }[s.phase];
-  return html`<div class="netbar"><${Net} v=${v} abort=${abort} /></div>${View && html`<${View} key=${key} ...${p} />`}
+  return html`<div class="netbar"><${Net} v=${v} abort=${abort} without=${without} /></div>${View && html`<${View} key=${key} ...${p} />`}
+    ${panel && me.host && html`<${HostPanel} v=${v} onClose=${() => setPanel(false)} />`}
     ${menu === 'kort' && me.card && html`<${Sheet} title=${t`Kortet ditt`} onClose=${() => setMenu(false)}><div class="mycard"><${SecretCard} name="" getCard=${() => net.view?.me.card} below=${t`Pass på at ingen ser skjermen.`} /></div><//>`}
     ${menu === true && html`<${Sheet} title=${t`Rom ${v.code}`} onClose=${() => setMenu(false)}><p>${s.counts}</p><div class="picks" style="margin-bottom:16px">${v.members.map(m => html`<div class="tline" key=${m.id}><${Avatar} p=${m} size="32" /><b>${m.name}${m.id === v.host ? t` (vert)` : ''}</b><i class=${cx('dot', m.on && 'on')} /></div>`)}</div>
       <div class="stack gap"><${Button} onClick=${() => setMenu(false)}>${t`Spill videre`}<//>${me.card && !(s.phase === 'utdeling' && !s.step.done.includes(me.id)) && html`<${Button} kind="line" icon="card" onClick=${() => setMenu('kort')}><span class="two">${t`Se kortet ditt igjen`}<small>${t`Hvis du har glemt ordet`}</small></span><//>`}${me.host && html`<${Button} kind="line" onClick=${async () => { if (await ask({ title: t`Dele ut på nytt?`, text: t`Partiet avbrytes uten poeng, og alle får nye kort.`, yes: t`Del ut nye kort`, danger: true })) abort(true); }}>${t`Avbryt og del ut på nytt`}<//><${Button} kind="line" onClick=${() => abort(false)}>${t`Tilbake til venterommet`}<//>`}<${Button} kind="quiet" onClick=${() => { setMenu(false); out(); }}>${t`Forlat rommet`}<//></div><//>`}`;
@@ -106,8 +123,8 @@ const Waiting = ({ children }) => html`<p class="lead" role="status" style="text
 const MyCard = ({ me }) => { const [open, setOpen] = useState(false); return html`<${Button} kind="text" icon="card" onClick=${() => setOpen(true)}>${t`Se kortet ditt`}<//>${open && html`<${Sheet} title=${t`Kortet ditt`} onClose=${() => setOpen(false)}><div class="mycard"><${SecretCard} name="" getCard=${() => net.view?.me.card} below=${t`Pass på at ingen ser skjermen.`} /></div><//>`}`; };
 
 function NDeal({ v, s, me, go, menu }) {
-  const [seen, setSeen] = useState(false), done = s.step.done.includes(me.id), left = s.active.filter(p => !s.step.done.includes(p)).map(p => s.players.find(x => x.id === p).name);
-  if (done) return html`<${Stage} left=${t`Utdeling`} right=${t`${s.step.done.length} av ${s.active.length}`} menu=${menu} bars=${html`<${Bars} n=${s.active.length} on=${s.step.done.length} />`} foot=${html`<${MyCard} me=${me} />`}><div class="mid"><h1 class="big">${t`Du er klar`}</h1><p class="sub">${t`Venter på ${joinNames(left)}.`}</p><${Crowd} players=${s.players} active=${s.step.done} size="50" /></div><//>`;
+  const [seen, setSeen] = useState(false), out = !s.active.includes(me.id), done = out || s.step.done.includes(me.id), left = s.active.filter(p => !s.step.done.includes(p)).map(p => s.players.find(x => x.id === p).name);
+  if (done) return html`<${Stage} left=${t`Utdeling`} right=${t`${s.step.done.length} av ${s.active.length}`} menu=${menu} bars=${html`<${Bars} n=${s.active.length} on=${s.step.done.length} />`} foot=${html`<${MyCard} me=${me} />`}><div class="mid"><h1 class="big">${out ? t`Du er ute` : t`Du er klar`}</h1><p class="sub">${t`Venter på ${joinNames(left)}.`}</p><${Crowd} players=${s.players} active=${s.step.done} size="50" /></div><//>`;
   return html`<${Stage} left=${t`Privat kort`} right=${t`${s.players.length} spillere`} menu=${menu} bars=${html`<${Bars} n=${s.active.length} on=${s.step.done.length} />`}>
     <${SecretCard} name=${s.players.find(p => p.id === me.id).name} getCard=${() => net.view?.me.card} seen=${seen} onOpen=${() => setSeen(true)} below=${s.rules.namedVotes ? t`Bare du skal se kortet. Stemmene vises med navn etter partiet.` : t`Bare du skal se kortet.`} foot=${html`<${Button} arrow onClick=${() => go('confirm')}>${t`Jeg har sett kortet`}<//>`} /><//>`;
 }

@@ -146,9 +146,19 @@ export function Screen({ title, left, right, back = true, foot, children, cls, o
 }
 
 // Ark fra bunnen. Fokus holdes inne, Escape og tilbake lukker.
-export function Sheet({ title, onClose, children, foot, small }) {
+// «hjorne» gir et lite panel under knappen det ble åpnet fra, i stedet for et ark nedenfra.
+export function Sheet({ title, onClose, children, foot, small, hjorne }) {
   const ref = useRef(), shade = useRef();
   useBack(onClose); useLeave(shade);
+  useLayoutEffect(() => {
+    if (!hjorne) return;
+    const put = () => {
+      const k = document.querySelector(hjorne), b = k?.getBoundingClientRect(); if (!b?.width) return;
+      const x = Math.max(0, innerWidth - k.closest('.screen').getBoundingClientRect().right) + 10, css = (n, v) => shade.current.style.setProperty(n, `${Math.round(v)}px`);
+      css('--y', b.bottom + 4); css('--x', x); css('--fra', innerWidth - x - (b.left + b.width / 2)); // Panelet vokser ut av knappen.
+    };
+    put(); addEventListener('resize', put); return () => removeEventListener('resize', put);
+  }, [hjorne]);
   useEffect(() => {
     const before = document.activeElement; ref.current.focus({ preventScroll: true });
     return () => before?.focus?.({ preventScroll: true });
@@ -160,7 +170,7 @@ export function Sheet({ title, onClose, children, foot, small }) {
     if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === ref.current)) { e.preventDefault(); f.at(-1).focus(); }
     else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); }
   };
-  return html`<div class="shade" ref=${shade} onClick=${e => e.target === e.currentTarget && onClose()}>
+  return html`<div class=${cx('shade', hjorne && 'hjorne')} ref=${shade} onClick=${e => e.target === e.currentTarget && onClose()}>
     <section class=${cx('sheet', small && 'small')} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${ref} onKeyDown=${keys}>
       <header><h2>${title}</h2><${IconButton} n="x" label=${t`Lukk`} cls="edge" onClick=${onClose} /></header>
       <div class="body">${children}</div>${foot && html`<footer>${foot}</footer>`}

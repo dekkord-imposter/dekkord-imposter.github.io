@@ -12,11 +12,11 @@ const json = (status, data) => new Response(JSON.stringify(data), { status, head
 
 // lager: databasen. ring(tema, seq): sier fra til mobilene i rommet. linje: { url, nokkel } som mobilene lytter på.
 // away: så lenge kan en mobil være stille før den regnes som frakoblet. beat: hvor ofte mobilene gir livstegn.
-export function createSky({ lager, ring = () => {}, linje = null, salt = '', allowFixture = false, away = 26000, beat = 10000, grace, hostGrace, maxRooms = 500 }) {
+export function createSky({ lager, ring = () => {}, linje = null, salt = '', allowFixture = false, away = 26000, beat = 10000, grace, hostGrace, stuck, maxRooms = 500 }) {
   const hits = new Map(), many = () => { throw new RoomError('mange', 'For mange forsøk. Vent litt og prøv igjen.', 429); };
   const calm = (key, max, per) => { const now = Date.now(); if (hits.size > 5000) hits.clear(); const h = hits.get(key); if (!h || now > h.until) hits.set(key, { n: 1, until: now + per }); else if (++h.n > max) many(); };
   const limit = async (what, ip, max, sec) => { if (!await lager.forsok(what + ':' + (await hash(salt + ip)).slice(0, 32), max, sec)) many(); }; // Adressen lagres aldri, bare et avtrykk.
-  const opts = now => ({ now: () => now, rng, allowFixture, grace, hostGrace });
+  const opts = now => ({ now: () => now, rng, allowFixture, grace, hostGrace, stuck });
   const seen = (room, id) => { const v = room.view(id); return v.borte ? v : { ...v, linje: linje && { ...linje, tema: room.tema }, beat }; };
 
   // Leser, gjør og lagrer. Var noen andre raskere, prøves alt på nytt mot den nye tilstanden.

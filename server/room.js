@@ -1,19 +1,19 @@
 // Ett privat rom. All spillinformasjon bor her. Hver spiller får bare sitt eget kort.
-import { act, cardFor, createGame, GameError, hintTurn, defenseTurn, isOver, isPaused, planGame, remember, publicView, stepKey, timeLeft } from '../js/core/game.js';
+import { act, cardFor, createGame, GameError, hintTurn, defenseTurn, isOver, isPaused, NAME_MAX, planGame, remember, publicView, stepKey, timeLeft } from '../js/core/game.js';
 import { DEFAULT_RULES, modeById, needsPair, sanitizeRules, setupProblem } from '../js/core/rules.js';
 import { buildCatalog, clean, drawEach, drawWord, LEVEL_IDS, makeItem, norm, pool, reshuffle } from '../js/core/words.js';
 import { countGame, jokeIsNext, makeRecord, newSeries, seriesDone, standings } from '../js/core/evening.js';
 import { newId } from '../js/core/rng.js';
 import { inLang, isLang, t } from '../js/core/lang.js';
 
-export const GRACE = 90000, HOST_GRACE = 12000, MAX_PLAYERS = 20, NAME_MAX = 24, STUCK = 45000;
+export const GRACE = 90000, HOST_GRACE = 12000, MAX_PLAYERS = 20, STUCK = 45000;
 const HOT = ['code', 'tema', 'members', 'host', 'locked', 'written', 'rules', 'game', 'rec', 'series', 'past', 'seq', 'touched', 'autoPaused', 'since'], COLD = ['used', 'custom', 'edits'];
 export class RoomError extends Error { constructor(code, message, status = 409) { super(message); this.code = code; this.status = status; } }
 const fail = (code, message, status) => { throw new RoomError(code, message, status); };
 
 export class Room {
-  constructor(code, { rng = Math.random, now = Date.now, allowFixture = false, grace = GRACE, hostGrace = HOST_GRACE } = {}) {
-    Object.assign(this, { code, rng, now, allowFixture, grace, hostGrace, members: [], host: null, locked: false, written: false, rules: { ...DEFAULT_RULES }, game: null, rec: null, series: null, used: [], custom: [], edits: {}, past: [], seq: 0, touched: now(), autoPaused: false, since: 0 });
+  constructor(code, { rng = Math.random, now = Date.now, allowFixture = false, grace = GRACE, hostGrace = HOST_GRACE, stuck = STUCK } = {}) {
+    Object.assign(this, { code, rng, now, allowFixture, grace, hostGrace, stuck, members: [], host: null, locked: false, written: false, rules: { ...DEFAULT_RULES }, game: null, rec: null, series: null, used: [], custom: [], edits: {}, past: [], seq: 0, touched: now(), autoPaused: false, since: 0 });
   }
   get status() { return this.game ? (isOver(this.game) ? 'resultat' : 'spill') : 'lobby'; }
   get playing() { return this.status === 'spill'; }
@@ -68,14 +68,16 @@ export class Room {
     const now = this.now(), before = this.seq, host = this.member(this.host);
     if (this.members.length && (!host || (host.awaySince != null && now - host.awaySince >= this.hostGrace))) {
       const from = this.members.indexOf(host), order = [...this.members.slice(from + 1), ...this.members.slice(0, Math.max(0, from))].filter(m => m.awaySince == null);
-      const next = (this.playing && order.find(m => this.game.active.includes(m.id))) || order[0];
-      if (next) { this.host = next.id; next.ready = true; this.touch(); }
+      const next = (this.playing && order.find(m => this.game.active.includes(m.id))) || order.find(m => !m.rest) || order[0];
+      if (next) { this.lead(next); this.touch(); }
     }
     if (!this.playing) { const n = this.members.length; this.members = this.members.filter(m => m.awaySince == null || now - m.awaySince < this.grace); if (this.members.length !== n) this.touch(); }
     if (this.playing) for (const m of this.members) if (m.awaySince != null && !m.gone && now - m.awaySince >= this.grace) { m.gone = true; this.touch(); }
     for (const m of this.members) if (m.awaySince == null) m.gone = false;
     return this.seq !== before;
   }
+
+  lead(m) { this.host = m.id; m.ready = true; m.rest = false; }
 
   /* ---------- handlinger ---------- */
   do(id, a) { return inLang(this.langOf(id), () => this.handle(id, a)); }
@@ -86,7 +88,16 @@ export class Room {
     switch (a.type) {
       case 'klar': lobby(); m.ready = !!a.on; break;
       case 'las': host(); this.locked = !!a.on; break;
-      case 'fjern': { host(); lobby(); if (a.pid === id) fail('selv', t`Du kan ikke fjerne deg selv.`, 400); this.members = this.members.filter(x => x.id !== a.pid); break; }
+      case 'fjern': { host(); if (a.pid === id) fail('selv', t`Du kan ikke fjerne deg selv.`, 400); if (this.playing && this.game.active.includes(a.pid)) this.change({ type: 'remove', pid: a.pid }); this.members = this.members.filter(x => x.id !== a.pid); break; }
+      // Vertpanelet. Verten får aldri se mer enn de andre, men kan få partiet videre når noen er borte.
+      case 'navn': host(); this.rename(a.pid, a.name); break;
+      case 'vert': { host(); const x = this.member(a.pid); if (!x || x.awaySince != null) fail('borte', t`Spilleren er ikke her nå.`); this.lead(x); break; }
+      case 'hopp': { host(); if (!this.playing || a.key !== stepKey(this.game) || !this.needed().includes(a.pid)) fail('gammel', t`Runden har gått videre.`); this.change({ type: 'skip', pid: a.pid }); break; }
+      case 'taut': {
+        host(); if (!this.playing) fail('fase', t`Partiet er ferdig.`); if (a.pid === id) fail('selv', t`Gi vertrollen til en annen først.`, 400);
+        this.change({ type: 'remove', pid: a.pid }); const x = this.member(a.pid); if (x) x.rest = true; break; // Får ikke kort igjen før hen sier fra.
+      }
+      case 'tilbake': m.rest = false; m.ready = true; break;
       case 'regler': {
         host(); lobby(); const rules = sanitizeRules(a.rules), named = rules.namedVotes !== this.rules.namedVotes;
         this.rules = rules; this.written = !!a.written; if (named) for (const x of this.members) if (x.id !== id) x.ready = false; break;
@@ -104,11 +115,18 @@ export class Room {
     this.members = this.members.filter(m => m.id !== id);
     if (this.host === id) this.host = null;
     if (this.playing && this.game.timer && this.blocked() && !isPaused(this.game.timer)) this.auto('pause');
-    if (!this.host) { const m = this.members.find(x => x.awaySince == null && (!this.playing || this.game.active.includes(x.id))) ?? this.members[0]; if (m) { this.host = m.id; m.ready = true; } }
+    if (!this.host) { const m = this.members.find(x => x.awaySince == null && (!this.playing || this.game.active.includes(x.id))) ?? this.members.find(x => x.awaySince == null && !x.rest) ?? this.members[0]; if (m) this.lead(m); }
+  }
+
+  rename(pid, raw) {
+    const name = clean(String(raw ?? '')).slice(0, NAME_MAX), m = this.member(pid), p = this.game?.players.find(x => x.id === pid), taken = x => x.id !== pid && norm(x.name) === norm(name);
+    if (!m && !p) fail('borte', t`Spilleren er ikke her nå.`); if (!name) fail('navn', t`Skriv et navn.`, 400);
+    if (this.members.some(taken) || this.game?.players.some(taken)) fail('opptatt', t`${name} er med fra før. Velg et annet navn.`);
+    if (m) m.name = name; if (p) p.name = name; if (this.rec) this.rec = { ...this.rec, players: this.rec.players.map(x => x.id === pid ? { ...x, name } : x) };
   }
 
   start({ custom, edits, used, fixture, mix }, again) {
-    const here = this.members.filter(m => m.awaySince == null);
+    const here = this.members.filter(m => m.awaySince == null && !m.rest);
     if (!again) { const wait = here.filter(m => !m.ready && m.id !== this.host); if (wait.length) fail('klar', t`Venter på ${wait.map(m => m.name).join(', ')}.`); }
     const rules = { ...this.rules, hintLog: false, simple: false }, problem = setupProblem(rules, here.length);
     if (problem) fail('oppsett', problem);
@@ -142,7 +160,7 @@ export class Room {
     if (!this.inGame(id)) fail('ute', t`Du blir med fra neste parti.`, 403);
     if (key !== stepKey(this.game)) fail('gammel', t`Runden har gått videre.`); // Forsinkede og gjentatte trykk stopper her.
     const s = this.game, now = this.now(), host = this.host === id, active = s.active.includes(id), a = { type, key, pid: id };
-    const timeOut = s.timer ? timeLeft(s.timer, now) <= 0 : now - this.since > STUCK;
+    const timeOut = s.timer ? timeLeft(s.timer, now) <= 0 : now - this.since > this.stuck;
     const can = (ok, why) => { if (!ok) fail('tur', why ?? t`Det er ikke din tur.`, 403); };
     switch (`${s.phase}/${type}`) {
       case 'utdeling/confirm': break;
@@ -158,13 +176,17 @@ export class Room {
       case 'sistesjanse/guess': a.text = text; break;
       default: fail('fase', t`Handlingen gjelder ikke akkurat nå.`);
     }
-    const was = s.n;
+    this.change(a);
+  }
+  // Gjør handlingen. Går partiet til et nytt steg, begynner ventetiden på nytt.
+  change(a) {
+    const s = this.game, was = s.n, now = this.now();
     try { this.game = act(s, a, { now, rng: this.rng }); } catch (e) { if (e instanceof GameError) fail(e.code, e.message); throw e; }
     if (this.game.n !== was) {
       this.since = now; this.autoPaused = false;
       if (isOver(this.game)) { this.rec = makeRecord(this.game, { groupId: 'nett', seriesId: this.series?.id ?? null }); if (this.series) this.series = countGame(this.series, this.game); }
       else if (this.game.timer && this.blocked()) this.auto('pause');
-    }
+    } else if (this.autoPaused && !this.blocked()) this.auto('resume');
   }
 
   /* ---------- det hver enkelt får ---------- */
@@ -173,13 +195,13 @@ export class Room {
     const now = this.now(), m = this.member(id), s = this.game, mine = this.inGame(id); if (!m) return { borte: true };
     const view = {
       seq: this.seq, code: this.code, status: this.status, host: this.host, locked: this.locked, written: this.written, rules: this.rules, sprak: this.langOf(this.host),
-      members: this.members.map(x => ({ id: x.id, name: x.name, color: x.color, symbol: x.symbol, ready: x.ready || x.id === this.host, on: x.awaySince == null, left: x.awaySince == null ? null : Math.max(0, this.grace - (now - x.awaySince)) })),
-      me: { id, host: this.host === id, ready: m.ready, playing: mine }, game: null, rec: null,
+      members: this.members.map(x => ({ id: x.id, name: x.name, color: x.color, symbol: x.symbol, ready: x.ready || x.id === this.host, rest: !!x.rest, on: x.awaySince == null, left: x.awaySince == null ? null : Math.max(0, this.grace - (now - x.awaySince)) })),
+      me: { id, host: this.host === id, ready: m.ready, rest: !!m.rest, playing: mine }, game: null, rec: null,
       series: this.series ? { length: this.series.length, played: this.series.games.length, done: seriesDone(this.series), rows: standings(this.series, this.rec?.players ?? this.members).map(({ id, name, color, symbol, points, place }) => ({ id, name, color, symbol, points, place })) } : null,
     };
     if (s && mine) {
       const { result, ...pub } = publicView(s, now);
-      view.game = { ...pub, missing: this.needed().filter(p => this.away(p)), stuckIn: s.timer ? null : Math.max(0, STUCK - (now - this.since)) };
+      view.game = { ...pub, waiting: this.needed(), waited: now - this.since, missing: this.needed().filter(p => this.away(p)), stuckIn: s.timer ? null : Math.max(0, this.stuck - (now - this.since)) };
       if (this.playing) view.me.card = cardFor(s, id); else view.rec = this.rec;
     }
     return view;

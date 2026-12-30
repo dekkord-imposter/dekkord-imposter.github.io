@@ -6,7 +6,7 @@ import { lang, t } from './core/lang.js';
 
 const remote = () => !!document.querySelector('meta[name=dekkord-server]')?.content?.trim();
 const base = () => { const m = document.querySelector('meta[name=dekkord-server]')?.content?.trim(); return m ? m.replace(/\/*$/, '/') : new URL('.', location.href.split('#')[0]).href; };
-export const net = { view: null, state: 'av', lan: null, sky: false, at: 0, onGame: null, onGone: null };
+export const net = { view: null, state: 'av', lan: null, sky: false, at: 0, onGame: null, onGone: null, onNews: null };
 let ctrl = null, run = 0, tries = 0, timer, lastByte = 0, stop = () => {};
 
 export async function probe() {
@@ -87,7 +87,8 @@ function follow(me, alive) {
 function take(v) {
   if (v.borte) return gone();
   if (net.view && v.code === net.view.code && v.seq < net.view.seq) return; // Et eldre svar som kom sent frem.
-  tries = 0; net.state = 'pa'; net.at = Date.now(); net.view = v;
+  const was = net.view; tries = 0; net.state = 'pa'; net.at = Date.now(); net.view = v;
+  if (was && was.code === v.code) net.onNews?.(v, was);
   if (v.rec) keep(v.rec);
   if (v.status !== 'lobby' && v.me.playing) net.onGame?.();
   notify();
@@ -99,8 +100,10 @@ export async function leave() { const p = send('ga'); drop(); await p; }
 // Resultatet lagres hos hver enkelt. Statistikken på nett følger navnet, siden ID-ene er nye i hvert rom.
 function keep(rec) {
   if (db.history.some(h => h.id === rec.id)) return;
+  const used = () => set('used', { ...db.used, nett: [...new Set([...(db.used.nett ?? []), ...(rec.pairId ? [rec.pairId] : [])])] });
+  if (rec.winner === 'ingen') { if (rec.pairId && !db.used.nett?.includes(rec.pairId)) used(); return; } // Et parti som måtte stoppe, teller ikke.
   let t = JSON.stringify(rec); for (const p of rec.players) t = t.replaceAll(JSON.stringify(p.id), JSON.stringify('navn:' + norm(p.name)));
-  const r = JSON.parse(t); set('history', addRecord(db.history, r)); set('used', { ...db.used, nett: [...new Set([...(db.used.nett ?? []), ...(rec.pairId ? [rec.pairId] : [])])] });
+  const r = JSON.parse(t); set('history', addRecord(db.history, r)); used();
 }
 if (typeof document !== 'undefined') {
   const wake = () => { if (!document.hidden && db.net && (net.state !== 'pa' || Date.now() - lastByte > 14000)) { tries = 0; connect(); } };

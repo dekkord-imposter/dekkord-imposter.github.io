@@ -2,9 +2,9 @@
 // Brukes både av lokalspillet og av serveren. Ingen DOM, ingen klokke og ingen tilfeldighet utenom det som sendes inn.
 import { assignRoles, chaosCounts, eitherBad, hintSeconds, isBad, isBlind, modeById, needsPair, resolveCounts, ROLES, rosterText, setupProblem, shuffle, SPECIAL } from './rules.js';
 import { t } from './lang.js';
-import { clean, guessIsRight, hintProblem, HINT_PROBLEMS } from './words.js';
+import { clean, guessIsRight, hintProblem, HINT_PROBLEMS, norm } from './words.js';
 
-export const DEFENSE_SECONDS = 15;
+export const DEFENSE_SECONDS = 15, NAME_MAX = 24;
 export class GameError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
@@ -105,18 +105,22 @@ const startHints = (s, now) => go(s, 'hint', { i: 0, ready: s.device !== 'en' },
 const startBallot = (s, ballot, candidates, now) => go(s, 'avstemning', { ballot, candidates, tally: {}, voted: [], named: [], open: false, ...(s.rules.simple ? { point: true } : {}) }, s.device === 'en' ? 0 : s.rules.voteTime, now);
 
 function finish(s, result, now) {
-  s.result = { ...result, bounty: s.bounty.map(b => b.hunter) };
+  s.result = { ...result, bounty: result.winner === 'ingen' ? [] : s.bounty.map(b => b.hunter) };
   s.endedAt = now;
   go(s, 'resultat', {}, 0, now);
 }
-const team = (s, t) => s.players.map(p => p.id).filter(p => ROLES[s.roles[p]].team === t);
+const team = (s, t) => s.players.map(p => p.id).filter(p => ROLES[s.roles[p]].team === t && !s.out.some(o => o.left && o.pid === p));
+// Er partiet avgjort slik bordet er nå? «ute»: ingen bedragere igjen. «antall»: de er minst like mange som de andre.
+function decided(s) {
+  const bad = s.active.filter(p => isBad(s.roles[p]));
+  return !bad.some(p => s.roles[p] !== 'livvakt') ? 'ute' : bad.length >= s.active.length - bad.length ? 'antall' : null;
+}
 
 // Rekkefølgen følger spesifikasjonen: riktig gjetning er allerede avgjort før denne kalles.
 function afterElimination(s, now, rng) {
-  const bad = s.active.filter(p => isBad(s.roles[p]));
-  const threats = bad.filter(p => s.roles[p] !== 'livvakt');
-  if (!threats.length) return finish(s, { winner: 'sivile', pids: team(s, 'sivil'), why: 'ute' }, now);
-  if (bad.length >= s.active.length - bad.length) return finish(s, { winner: 'bedragere', pids: team(s, 'bedrager'), why: 'antall' }, now);
+  const why = decided(s);
+  if (why === 'ute') return finish(s, { winner: 'sivile', pids: team(s, 'sivil'), why }, now);
+  if (why) return finish(s, { winner: 'bedragere', pids: team(s, 'bedrager'), why }, now);
   nextRound(s, now, rng);
 }
 function nextRound(s, now, rng) {
@@ -128,7 +132,7 @@ function nextRound(s, now, rng) {
 
 function closeBallot(s, now) {
   const { ballot, tally, named, candidates } = s.step;
-  s.votes.push({ round: s.round, ballot, tally: { ...tally }, ...(s.rules.namedVotes ? { named } : {}) });
+  if (Object.keys(tally).length) s.votes.push({ round: s.round, ballot, tally: { ...tally }, ...(s.rules.namedVotes ? { named } : {}) });
   const max = Math.max(...Object.values(tally));
   const top = candidates.filter(p => tally[p] === max);
   go(s, 'opptelling', { ballot, top, shown: false }, 0, now);
@@ -138,6 +142,7 @@ function closeBallot(s, now) {
 function settle(s, top, ballot, now, rng) {
   if (s.joke) return finish(s, { winner: 'tull', pids: [], why: 'tull', top }, now);
   if (top.length === 1) return eliminate(s, top[0], now);
+  if (!top.length) return nextRound(s, now, rng); // Alle ble hoppet over.
   if (ballot === 1) return go(s, 'forsvar', { order: top, i: 0 }, DEFENSE_SECONDS, now);
   nextRound(s, now, rng);
 }
@@ -151,6 +156,49 @@ function eliminate(s, pid, now) {
   if (role === 'mrwhite') return go(s, 'sistesjanse', { pid }, 0, now);
   go(s, 'eliminert', { pid }, 0, now);
 }
+
+/* ---------- når noen er borte ---------- */
+// Tar en spiller ut uten avstemning, og partiet går videre med resten. Blir det avgjort av at noen måtte gå, vinner ingen.
+function takeOut(s, pid, now, rng) {
+  if (!s.active.includes(pid)) fail('ute', t`Spilleren er ikke med lenger.`);
+  const before = decided(s), turn = voteTurn(s), st = s.step, drop = list => list.filter(p => p !== pid), after = ['eliminert', 'sistesjanse', 'feilgjett'].includes(s.phase);
+  const again = () => startBallot(s, 1, [...s.active], now);
+  s.active = drop(s.active); s.out.push({ pid, round: s.round, left: true });
+  if ((!before && decided(s)) || (!after && s.active.length < 3)) return finish(s, { winner: 'ingen', pids: [], why: 'borte' }, now);
+  if (s.phase === 'utdeling') {
+    if (s.starter === pid) { s.starter = pickStart(s, rng, []); s.order = roundOrder(s, rng); } else s.order = drop(s.order);
+    st.done = drop(st.done); if (s.device === 'en') { st.seen = false; st.open = false; s.n++; }
+    if (st.done.length === s.active.length) startHints(s, now);
+  } else if (s.phase === 'hint') {
+    const i = s.order.indexOf(pid); s.order = drop(s.order);
+    if (i < st.i) st.i--;
+    else if (i === st.i) st.i < s.order.length ? go(s, 'hint', { i: st.i, ready: st.ready }, st.ready ? hintSeconds(s.rules) : 0, now) : go(s, 'diskusjon', {}, s.rules.discussTime, now);
+  } else if (s.phase === 'avstemning') {
+    const rest = drop(st.candidates);
+    // Hadde noen stemt på den som gikk, ville stemmen vært bortkastet. Da stemmer alle på nytt.
+    if (st.tally[pid] || rest.length < 2) return again();
+    st.candidates = rest; st.voted = drop(st.voted);
+    if (s.device === 'en' && turn === pid) { st.open = false; s.timer = null; s.n++; }
+    if (!st.point && st.voted.length === s.active.length) closeBallot(s, now);
+  } else if (s.phase === 'opptelling' && st.top.includes(pid)) st.top.length > 1 ? again() : nextRound(s, now, rng);
+  else if (s.phase === 'forsvar' && st.order.includes(pid)) {
+    const i = st.order.indexOf(pid), order = drop(st.order);
+    if (order.length < 2) return again();
+    if (i < st.i) Object.assign(st, { order, i: st.i - 1 });
+    else if (i > st.i) st.order = order;
+    else if (st.i < order.length) go(s, 'forsvar', { order, i: st.i }, DEFENSE_SECONDS, now);
+    else startBallot(s, 2, order, now);
+  }
+}
+const EVERYWHERE = {
+  remove: (s, a, { now, rng }) => takeOut(s, a.pid, now, rng),
+  rename: (s, a) => {
+    const p = s.players.find(x => x.id === a.pid), name = clean(String(a.name ?? '')).slice(0, NAME_MAX); if (!p) fail('ute', t`Spilleren er ikke med lenger.`);
+    if (!name) fail('navn', t`Skriv et navn.`);
+    if (s.players.some(x => x !== p && norm(x.name) === norm(name))) fail('opptatt', t`${name} er med fra før. Velg et annet navn.`);
+    p.name = name;
+  },
+};
 
 /* ---------- handlinger ---------- */
 const only = (s, pid, turn) => { if (pid !== turn) fail('tur', t`Det er ikke din tur.`); };
@@ -173,6 +221,7 @@ const ACTIONS = {
       if (s.device === 'en') s.n++;
       if (s.step.done.length === s.active.length) startHints(s, now);
     },
+    skip: (s, a, ctx) => ACTIONS.utdeling.confirm(s, a, ctx), // Kortet venter i menyen til spilleren er tilbake.
   },
   hint: {
     ...timed,
@@ -192,6 +241,7 @@ const ACTIONS = {
       if (s.step.i + 1 < s.order.length) go(s, 'hint', { i: s.step.i + 1, ready: true }, hintSeconds(s.rules), now);
       else go(s, 'diskusjon', {}, s.rules.discussTime, now);
     },
+    skip: (s, a, ctx) => ACTIONS.hint.next(s, { pid: a.pid, skip: true }, ctx),
     back: (s, a, { now }) => {
       if (s.step.i === 0 || s.device !== 'en') fail('tilbake');
       const pid = s.order[s.step.i - 1];
@@ -233,6 +283,10 @@ const ACTIONS = {
       if (st.voted.length === s.active.length) closeBallot(s, now);
       else if (s.device === 'en') s.timer = null;
     },
+    skip: (s, a, { now }) => { // En blank stemme.
+      if (s.step.point || s.device === 'en' || !s.active.includes(a.pid) || s.step.voted.includes(a.pid)) fail('fase');
+      s.step.voted.push(a.pid); if (s.step.voted.length === s.active.length) closeBallot(s, now);
+    },
   },
   opptelling: {
     show: s => { s.step.shown = true; },
@@ -249,6 +303,7 @@ const ACTIONS = {
       if (i + 1 < order.length) go(s, 'forsvar', { order, i: i + 1 }, DEFENSE_SECONDS, now);
       else startBallot(s, 2, order, now);
     },
+    skip: (s, a, ctx) => { only(s, a.pid, defenseTurn(s)); ACTIONS.forsvar.next(s, a, ctx); },
   },
   eliminert: { next: (s, a, { now, rng }) => afterElimination(s, now, rng) },
   sistesjanse: {
@@ -261,6 +316,7 @@ const ACTIONS = {
       if (right) finish(s, { winner: 'solo', pids: [a.pid], role: 'mrwhite', why: 'gjettet', text }, now);
       else go(s, 'feilgjett', { pid: a.pid }, 0, now);
     },
+    skip: (s, a, { now }) => { only(s, a.pid, s.step.pid); go(s, 'feilgjett', { pid: a.pid, none: true }, 0, now); },
   },
   feilgjett: { next: (s, a, { now, rng }) => afterElimination(s, now, rng) },
   resultat: {},
@@ -269,7 +325,7 @@ const ACTIONS = {
 // Tar en tilstand og en handling og gir en ny tilstand. Kaster GameError hvis handlingen er ugyldig.
 export function act(state, action, ctx) {
   if (action.key != null && action.key !== stepKey(state)) fail('gammel', t`Runden har gått videre.`);
-  const handler = Object.hasOwn(ACTIONS, state.phase) && Object.hasOwn(ACTIONS[state.phase], action.type) ? ACTIONS[state.phase][action.type] : null;
+  const has = (o, k) => Object.hasOwn(o, k) ? o[k] : null, handler = has(has(ACTIONS, state.phase) ?? {}, action.type) ?? (state.phase === 'resultat' ? null : has(EVERYWHERE, action.type));
   if (!handler) fail('fase');
   const next = structuredClone(state);
   handler(next, action, ctx);
@@ -316,11 +372,13 @@ export function publicView(s, now) {
   if (s.phase === 'avstemning') Object.assign(step, { ballot: st.ballot, candidates: st.candidates, voted: st.voted });
   if (s.phase === 'opptelling') Object.assign(step, { ballot: st.ballot, shown: st.shown, top: st.shown ? st.top : null });
   if (['eliminert', 'sistesjanse', 'feilgjett'].includes(s.phase)) step.pid = st.pid;
+  if (st.none) step.none = true;
   return {
     id: s.id, key: stepKey(s), players: s.players, rules: s.rules, round: s.round, phase: s.phase, step,
     active: s.active, order: s.order, written: s.written, counts: countsLine(s),
     category: s.rules.category === 'offentlig' && !over ? s.words.category : null,
-    out: s.out.map(o => ({ ...o, role: over || s.rules.revealRoles || s.roles[o.pid] === 'mrwhite' ? s.roles[o.pid] : null })),
+    // Rollen til en som ble tatt ut, er hemmelig til partiet er over.
+    out: s.out.map(o => ({ ...o, role: over || (!o.left && (s.rules.revealRoles || s.roles[o.pid] === 'mrwhite')) ? s.roles[o.pid] : null })),
     hints: s.written || s.rules.hintLog ? s.hints : [],
     timer: s.timer ? { total: s.timer.total, left: timeLeft(s.timer, now), paused: isPaused(s.timer) } : null,
     result: over ? resultOf(s) : null,
@@ -338,7 +396,7 @@ export function resultOf(s) {
 
 export function pointsFor(s) {
   const r = s.result, pts = {};
-  if (!r || r.winner === 'tull') return pts;
+  if (!r || r.winner === 'tull' || r.winner === 'ingen') return pts;
   for (const p of r.pids) pts[p] = r.winner === 'solo' ? 2 : 1;
   for (const h of r.bounty) pts[h] = (pts[h] ?? 0) + 1;
   return pts;

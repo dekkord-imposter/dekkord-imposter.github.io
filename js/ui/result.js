@@ -13,11 +13,12 @@ import { drawShareCard, saveFile, shareImage } from './share.js';
 const who = (r, id) => r.players.find(p => p.id === id);
 export function headline(r) {
   const n = who(r, r.pids[0])?.name;
+  if (r.winner === 'ingen') { const p = who(r, r.out.filter(o => o.left).at(-1)?.pid), bad = !r.joke && ROLES[p?.role]?.team === 'bedrager'; return [t`Partiet stoppet`, !p ? t`Ingen får poeng.` : bad ? t`${p.name} var ${ROLES[p.role].name} og ble tatt ut. Ingen får poeng.` : t`Dere ble for få da ${p.name} ble tatt ut. Ingen får poeng.`]; }
   if (r.winner === 'tull' && r.each) return [t`Alle var Imposter`, t`Dere hadde hvert sitt ord. Runden gir ingen poeng.`];
   if (r.winner === 'tull') return [t`Ingen hadde et ord`, t`Alle var Mr. White. Runden gir ingen poeng.`];
   if (r.winner === 'solo' && r.solo === 'narr') return [t`${n} lurte alle`, t`Narren ville bli stemt ut og vant alene.`];
   if (r.winner === 'solo') return [t`${n} tok alle på senga`, t`Mr. White gjettet riktig og vant alene.`];
-  if (r.winner === 'sivile') return [t`De sivile vant`, r.players.some(p => p.role === 'livvakt') ? t`Imposteren er ute, og Livvakten klarte ikke jobben.` : r.players.filter(p => ROLES[p.role].team === 'bedrager').length === 1 ? t`Dere fant bedrageren.` : t`Alle bedragerne er stemt ut.`];
+  if (r.winner === 'sivile') return [t`De sivile vant`, r.players.some(p => p.role === 'livvakt') ? t`Imposteren er ute, og Livvakten klarte ikke jobben.` : r.players.filter(p => ROLES[p.role].team === 'bedrager').length === 1 ? t`Dere fant bedrageren.` : r.out.some(o => o.left && ROLES[who(r, o.pid).role].team === 'bedrager') ? t`Ingen bedragere er igjen.` : t`Alle bedragerne er stemt ut.`];
   return r.pids.length === 1 ? [t`${n} slapp unna`, t`Bare to var igjen, og den ene var bedrageren.`] : [t`Bedragerne vant`, t`Det er minst like mange bedragere som andre igjen.`];
 }
 
@@ -33,9 +34,9 @@ export function Result({ id, rec, actions, fresh, net }) {
   const [h, why] = headline(r), good = r.guesses.find(g => g.right), series = !net && r.seriesId && db.series?.id === r.seriesId ? db.series : null;
   const done = series && seriesDone(series), bounty = r.bounty.map(b => who(r, b));
   const again = () => { const p = startLocal(); if (p) nav.root('oppsett', { start: p.empty }); };
-  return html`<div class="screen play"><header class="top"><span class="mono">${t`Resultat`}</span><div class="right"><span class="mono">${series ? t`Parti ${series.games.length} av ${series.length}` : net?.series ? t`Parti ${net.series.played} av ${net.series.length}` : t`Runde ${r.rounds}`}</span><${IconButton} n="x" label=${net ? t`Forlat rommet` : t`Til forsiden`} cls="edge" onClick=${net ? net.leave : () => nav.root('hjem')} /></div></header>
+  return html`<div class="screen play"><header class="top"><span class="mono">${t`Resultat`}</span><div class="right"><span class="mono">${r.winner === 'ingen' ? t`Runde ${r.rounds}` : series ? t`Parti ${series.games.length} av ${series.length}` : net?.series ? t`Parti ${net.series.played} av ${net.series.length}` : t`Runde ${r.rounds}`}</span><${IconButton} n="x" label=${net ? t`Forlat rommet` : t`Til forsiden`} cls="edge" onClick=${net ? net.leave : () => nav.root('hjem')} /></div></header>
     <main class="scroll"><div class=${cx('mid', fresh && 'fersk')}>
-      <h1 class="big" style="position:relative">${fresh && html`<${Burst} />`}<span>${h}</span></h1><p>${why}</p>
+      <h1 class="big" style="position:relative">${fresh && r.winner !== 'ingen' && html`<${Burst} />`}<span>${h}</span></h1><p>${why}</p>
       ${r.each ? html`<div class="table">${r.players.map(p => html`<div class="tline" key=${p.id}><${Avatar} p=${p} size="34" /><b>${p.name}</b><span style="font-family:var(--word);font-weight:700;color:var(--r-imposter);text-align:right;overflow-wrap:anywhere">${r.each[p.id]}</span></div>`)}</div>` : html`<${Words} r=${r} still=${!fresh} />`}
       ${good && html`<div><span class="mono">${t`${genitive(who(r, good.pid).name)} svar`}</span><br /><span class="guess" style="color:var(--r-sivil)">${good.text}<${Icon} n="check" size="22" /></span></div>`}
       ${bounty.length > 0 && html`<p><b>${joinNames(bounty.map(p => p.name))}</b> ${t`fikk dusøren og vinner også.`}</p>`}
@@ -54,11 +55,11 @@ export const Table = ({ rows, max = 20 }) => html`<div class="table">${rows.slic
 
 export function Details({ r, editable }) {
   const [q, setQ] = useState(null), rounds = [...new Set(r.votes.map(v => v.round))];
-  const outAt = id => { const i = r.out.findIndex(o => o.pid === id); return i < 0 ? t`Var med helt til slutt` : t`Ut som nummer ${i + 1}, i runde ${r.out[i].round}`; };
+  const outAt = id => { const i = r.out.findIndex(o => o.pid === id); return i < 0 ? t`Var med helt til slutt` : r.out[i].left ? t`Tatt ut i runde ${r.out[i].round}` : t`Ut som nummer ${i + 1}, i runde ${r.out[i].round}`; };
   return html`<div class="facts"><div><b>${r.rounds}</b>${r.rounds === 1 ? t`runde` : t`runder`}</div><div><b>${t`${Math.max(1, Math.round(r.ms / 60000))} min`}</b>${t`spilletid`}</div><div><b>${modeById(r.mode).name}</b>${r.lightning ? t`med lynrunde` : t`modus`}</div>${r.category && html`<div><b style="font-size:1rem">${r.category}</b>${t`kategori`}</div>`}</div>
     ${!r.joke && html`<h3 class="sec">${t`Roller`}</h3><div class="table">${r.players.map(p => html`<div class="tline" key=${p.id}><${Avatar} p=${p} size="36" /><b>${p.name}<small>${outAt(p.id)}</small></b><${RoleChip} role=${p.role} /></div>`)}</div>`}
     ${r.guesses.length > 0 && html`<h3 class="sec">${t`Siste sjanse`}</h3><div class="table">${r.guesses.map(g => html`<div class="tline"><b>${who(r, g.pid).name}<small>${g.right ? t`Riktig` : t`Feil`}</small></b><span style="font-family:var(--word);font-weight:700;color:var(--head)">${g.text}</span></div>`)}</div>`}
-    <h3 class="sec">${t`Stemmer`}</h3>
+    ${r.votes.length > 0 && html`<h3 class="sec">${t`Stemmer`}</h3>`}
     <div class="stack gap-l">${r.votes.map(v => { if (v.pointed) return html`<p>${v.ballot === 2 ? t`Runde ${v.round}, omvalg` : t`Runde ${v.round}`}: ${t`Dere pekte på ${html`<b>${joinNames(v.pointed.map(id => who(r, id).name))}</b>`}.`}</p>`; const max = Math.max(...Object.values(v.tally)); return html`<div><p class="note" style="margin-bottom:7px">${v.ballot === 2 ? t`Runde ${v.round}, omvalg` : t`Runde ${v.round}`}</p><div class="table">${Object.entries(v.tally).sort((a, b) => b[1] - a[1]).map(([id, n]) => html`<div class="tline"><b>${who(r, id).name}${v.named && html`<small>${t`Fra ${joinNames(v.named.filter(x => x.to === id).map(x => who(r, x.from).name))}`}</small>`}</b><span class="meter" aria-hidden="true"><i style=${{ width: `${n / max * 100}%` }} /></span><b style="flex:none">${n}</b></div>`)}</div></div>`; })}</div>
     ${r.votes.length > 0 && !r.votes[0].named && !r.votes[0].pointed && html`<p class="note" style="margin-top:9px">${t`Stemmene var anonyme. Bare antallet er lagret.`}</p>`}
     <h3 class="sec">${t`Kveldens sitat`}</h3>

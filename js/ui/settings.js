@@ -6,7 +6,7 @@ import { LANGS, lang, say, t } from '../core/lang.js';
 import { connect } from '../net.js';
 import { install } from '../install.js';
 
-export const VERSION = '1.8';
+export const VERSION = '1.9';
 export const THEMES = [['midnatt', 'Midnatt', 'Dyp fiolett og lavendel'], ['nordlys', 'Nordlys', 'Mørk sjøgrønn og mint'], ['papir', 'Papir', 'Varme lyse flater og svart blekk']];
 export function applySettings() {
   const s = db.settings, d = document.documentElement;

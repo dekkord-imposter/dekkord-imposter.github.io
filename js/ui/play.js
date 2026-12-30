@@ -7,6 +7,7 @@ import { cardFor, countsLine, dealTurn, defenseTurn, hintTurn, isPaused, timeLef
 import { t } from '../core/lang.js';
 import { clean, hintProblem, HINT_PROBLEMS } from '../core/words.js';
 import { abortLocal, play, startLocal } from '../local.js';
+import { LocalPeople } from './vert.js';
 
 export const wordSize = (word, max = 3.1, min = 1.2) => {
   const longest = Math.max(...word.split(/[\s-]+/).map(w => [...w].length), 1);
@@ -17,7 +18,7 @@ export const wordSize = (word, max = 3.1, min = 1.2) => {
 export const Bars = ({ n, on }) => html`<div class="bars" aria-hidden="true">${Array.from({ length: n }, (_, i) => html`<i class=${i < on ? 'on' : ''} />`)}</div>`; // Den siste fylles mens skjermen kommer inn.
 export function Stage({ left, right, bars, foot, children, menu, k }) {
   return html`<div class="screen play" key=${k}>
-    <header class="top"><span class="mono">${left}</span><div class="right"><span class="mono">${right}</span>${menu && html`<${IconButton} n="more" label=${t`Spillmeny`} cls="edge" onClick=${menu} />`}</div></header>
+    <header class="top"><span class="mono">${left}</span><div class="right"><span class="mono">${right}</span>${menu && html`${menu.extra}<${IconButton} n="more" label=${t`Spillmeny`} cls="edge" onClick=${menu.open ?? menu} />`}</div></header>
     ${bars}<main class="scroll">${children}</main>${foot && html`<footer class="foot">${foot}</footer>`}
   </div>`;
 }
@@ -161,13 +162,15 @@ function Peek({ s, pid, setPid, onClose }) {
     <div class="picks">${mayPeek(s).map(id => html`<button type="button" class="pick" key=${id} onClick=${() => { setPid(id); buzz(8); }}><${Avatar} p=${player(s, id)} size="38" /><b style="text-align:left">${player(s, id).name}</b><${Icon} n="chev" size="18" /></button>`)}</div>`;
 }
 function GameMenu({ s, onClose }) {
-  const [peek, setPeek] = useState(false), [pid, setPid] = useState(null);
+  const [peek, setPeek] = useState(false), [pid, setPid] = useState(null), [people, setPeople] = useState(false);
+  if (people) return html`<${LocalPeople} s=${s} onClose=${onClose} />`;
   if (peek) return html`<${Sheet} title=${pid ? t`Kortet ditt` : t`Hvem har glemt ordet?`} onClose=${onClose}><${Peek} s=${s} pid=${pid} setPid=${setPid} onClose=${onClose} /><//>`;
   const again = async () => { if (await ask({ title: t`Dele ut på nytt?`, text: t`Partiet avbrytes uten poeng, og alle får nye kort.`, yes: t`Del ut nye kort`, danger: true })) { onClose(); abortLocal(); if (startLocal()) nav.root('oppsett', { start: true }); } };
   return html`<${Sheet} title=${t`Spillmeny`} onClose=${onClose}>
     <p>${countsLine(s)}</p>
     <div class="stack gap"><${Button} onClick=${onClose}>${t`Spill videre`}<//>
       ${mayPeek(s).length > 0 && html`<${Button} kind="line" icon="card" onClick=${() => setPeek(true)}><span class="two">${t`Se kortet ditt igjen`}<small>${t`Hvis du har glemt ordet`}</small></span><//>`}
+      <${Button} kind="line" icon="users" onClick=${() => setPeople(true)}><span class="two">${t`Spillere`}<small>${t`Endre navn, eller ta ut en som har gått`}</small></span><//>
       <${Button} kind="line" onClick=${() => patch('settings', { sound: !db.settings.sound })}>${db.settings.sound ? t`Slå av lyden` : t`Slå på lyden`}<//>
       <${Button} kind="line" onClick=${again}>${t`Avbryt og del ut på nytt`}<//>
       <${Button} kind="quiet" onClick=${async () => { if (await quit()) onClose(); }}>${t`Avslutt partiet`}<//></div><//>`;
@@ -255,6 +258,7 @@ export function TallyView({ s, top, ballot, shown, onShow, onNext, joke, menu, r
   if (!shown) return html`<${Stage} left=${t`Runde ${s.round}`} right=${right ?? t`Opptelling`} menu=${menu} foot=${onShow ? html`<${Button} arrow onClick=${() => { onShow(); sound('avslor'); buzz([15, 40, 15]); }}>${t`Vis resultatet`}<//>` : waiting}>
     <div class="mid"><h1 class="big">${t`Alle har stemt`}</h1><p class="sub">${t`Legg mobilen midt på bordet.`}</p><div class="cardspot low"><div class="flip"><${CardBack} /></div></div></div><//>`;
   const one = names.length === 1;
+  if (!names.length) return html`<${Stage} left=${t`Runde ${s.round}`} right=${right ?? t`Opptelling`} menu=${menu} foot=${onNext ? html`<${Button} arrow onClick=${onNext}>${t`Fortsett`}<//>` : waiting}><div class="mid reveal"><h1 class="big">${t`Ingen stemte`}</h1><p>${t`Ingen ryker denne runden.`}</p></div><//>`;
   return html`<${Stage} left=${t`Runde ${s.round}`} right=${right ?? t`Opptelling`} menu=${menu} foot=${onNext ? html`<${Button} arrow onClick=${onNext}>${one ? t`Fortsett` : ballot === 1 && !joke ? t`Start forsvar` : t`Fortsett`}<//>` : waiting}>
     <div class="mid reveal">${one ? html`<p class="sub">${t`Flest stemmer`}</p><${Avatar} p=${names[0]} size="132" /><h1 class="huge">${names[0].name}</h1>`
       : html`<p class="sub">${t`Likt antall stemmer`}</p><div class="crowd">${names.map(p => html`<${Avatar} p=${p} size="84" key=${p.id} />`)}</div><h1 class="big">${joinNames(names.map(p => p.name))}</h1><p>${ballot === 1 ? t`De får 15 sekunder hver til å forsvare seg. Så stemmer dere på nytt.` : t`Det ble likt igjen. Ingen ryker denne runden.`}</p>`}</div><//>`;
@@ -281,5 +285,5 @@ function LastChance({ s, menu }) {
     <div class="mid reveal"><${Avatar} p=${p} size="104" /><h1 class="big">${t`${p.name} har én siste sjanse`}</h1><p class="sub">${t`Gi mobilen til ${p.name}. Bare ${p.name} skal skrive.`}</p></div><//>`;
   return html`<${Stage} left=${t`Siste sjanse`} right=${p.name}><${GuessForm} onLock=${text => play('guess', { pid: p.id, text })} /><//>`;
 }
-export const WrongView = ({ s, p, foot, menu }) => html`<${Stage} left=${t`Runde ${s.round}`} right="Mr. White" menu=${menu} foot=${foot}><div class="mid reveal"><${Avatar} p=${p} size="96" cls="gone" /><h1 class="big">${t`Det var feil`}</h1><p class="sub">${t`${p.name} er ute av partiet. Ordet er fortsatt hemmelig.`}</p></div><//>`;
+export const WrongView = ({ s, p, foot, menu }) => html`<${Stage} left=${t`Runde ${s.round}`} right="Mr. White" menu=${menu} foot=${foot}><div class="mid reveal"><${Avatar} p=${p} size="96" cls="gone" /><h1 class="big">${s.step.none ? t`Ingen svar` : t`Det var feil`}</h1><p class="sub">${t`${p.name} er ute av partiet. Ordet er fortsatt hemmelig.`}</p></div><//>`;
 const Wrong = ({ s, menu }) => html`<${WrongView} s=${s} p=${player(s, s.step.pid)} menu=${menu} foot=${html`<${Button} arrow onClick=${() => play('next')}>${t`Fortsett`}<//>`} />`;
