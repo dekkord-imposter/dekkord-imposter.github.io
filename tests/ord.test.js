@@ -7,21 +7,21 @@ import { seeded } from '../js/core/rng.js';
 import { inLang } from '../js/core/lang.js';
 import { english } from '../tools/side-en.mjs';
 
-test('ordbanken har 30 kategorier og 240 unike par', () => {
+test('ordbanken har 30 kategorier og 300 unike par', () => {
   assert.equal(BUILTIN.length, 30);
   const all = BUILTIN.flatMap(p => p.items);
-  assert.equal(all.length, 240); assert.equal(new Set(all.map(i => i.id)).size, 240); assert.equal(new Set(BUILTIN.map(p => p.id)).size, 30);
-  assert.ok(BUILTIN.every(p => p.items.length === 8 && p.items.every(i => i.a && i.b)));
-  assert.equal(BUILTIN.find(p => p.name === 'Blomster og planter').items[2].level, 'normal');
+  assert.equal(all.length, 300); assert.equal(new Set(all.map(i => i.id)).size, 300); assert.equal(new Set(BUILTIN.map(p => p.id)).size, 30);
+  assert.ok(BUILTIN.every(p => p.items.length === 10 && p.items.every(i => i.a && i.b)));
+  assert.equal(BUILTIN.find(p => p.name === 'Blomster og planter').items[3].level, 'normal');
   assert.ok(all.some(i => i.a === 'Kvikk Lunsj'));
 });
 
 test('10 én kategori og ett nivå: alle parene spilles før utvalget er tomt, omvendt teller som brukt', () => {
   const items = pool(buildCatalog(), { packs: ['dyr'], levels: ['lett'] });
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 3);
   for (let seed = 0; seed < 50; seed++) {
     const rng = seeded(seed); let used = [];
-    for (let i = 0; i < 2; i++) { const w = drawWord(items, used, rng); assert.ok(!used.includes(w.pairId)); used.push(w.pairId); }
+    for (let i = 0; i < 3; i++) { const w = drawWord(items, used, rng); assert.ok(!used.includes(w.pairId)); used.push(w.pairId); }
     assert.equal(drawWord(items, used, rng), null);
     const last = used.at(-1); used = reshuffle(items, used);
     assert.deepEqual(used, [last]); assert.notEqual(drawWord(items, used, rng).pairId, last);
@@ -34,7 +34,7 @@ test('begge retninger trekkes, og små pakker får like stor sjanse som store', 
   const items = pool(buildCatalog({ custom: [big] }), { packs: ['dyr', 'egen'], levels: ['lett'] });
   const rng = seeded(5); let dyr = 0; const civs = new Set();
   for (let i = 0; i < 2000; i++) { const w = drawWord(items, [], rng); if (w.category === 'Dyr') { dyr++; civs.add(w.civ); } }
-  assert.ok(dyr > 880 && dyr < 1120, String(dyr)); assert.deepEqual([...civs].sort(), ['Hest', 'Hund', 'Katt', 'Ku']);
+  assert.ok(dyr > 880 && dyr < 1120, String(dyr)); assert.deepEqual([...civs].sort(), ['Elefant', 'Hest', 'Hund', 'Katt', 'Ku', 'Sjiraff']);
 });
 
 test('Mr. White-pakker brukes bare når modusen trenger ett ord', () => {
@@ -70,7 +70,7 @@ test('regelsett beskrives på én linje og ugyldige verdier ryddes', () => {
 
 test('tullerunden gir hver spiller et eget ord fra én valgt kategori', () => {
   const cat = buildCatalog();
-  for (let i = 0; i < 400; i++) { const n = 3 + i % 18, r = drawEach(cat, i % 2 ? 'alle' : [cat[3].id], n, seeded(i)); assert.equal(r.each.length, n); assert.ok(r.each.every(Boolean)); if (n <= 16) assert.equal(new Set(r.each).size, n); if (i % 2 === 0) assert.equal(r.category, cat[3].name); }
+  for (let i = 0; i < 400; i++) { const n = 3 + i % 18, r = drawEach(cat, i % 2 ? 'alle' : [cat[3].id], n, seeded(i)); assert.equal(r.each.length, n); assert.ok(r.each.every(Boolean)); if (n <= 20) assert.equal(new Set(r.each).size, n); if (i % 2 === 0) assert.equal(r.category, cat[3].name); }
   assert.equal(drawEach(cat, [], 5, seeded(1)).each.length, 5);
 });
 

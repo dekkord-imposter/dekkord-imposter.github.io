@@ -24,6 +24,9 @@ export const wordId = a => 'o:' + norm(a);
 
 const slug = s => norm(s).replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-');
 
+// Tre lette par, tre normale, to vanskelige og to ekstreme.
+const LEVEL_AT = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3];
+
 // De engelske linjene begynner med ID-en til kategorien. Den er lik i begge språk når kategorien er den samme, så et utvalg tåler at språket byttes.
 const read = bank => bank.split('\n').map(line => {
   const [head, ...pairs] = line.split('|'), [name, id = slug(name)] = head.split(':').reverse();
@@ -31,7 +34,7 @@ const read = bank => bank.split('\n').map(line => {
     id, name, type: 'par', builtin: true,
     items: pairs.map((p, i) => {
       const [a, b] = p.split('/');
-      return { id: pairId(a, b), a, b, level: LEVEL_IDS[Math.floor(i / 2)], okA: [], okB: [] };
+      return { id: pairId(a, b), a, b, level: LEVEL_IDS[LEVEL_AT[i]], okA: [], okB: [] };
     }),
   };
 });
@@ -186,7 +189,7 @@ export function parseImport(text, catalog = []) {
         cells.forEach((c, i) => {
           const parts = c.split('/');
           if (parts.length !== 2) return problems.push({ where, text: clean(c).slice(0, 90), why: t`Skriv paret som «Hund/Katt».` });
-          add(pack, { a: parts[0], b: parts[1], level: cells.length === 8 ? LEVEL_IDS[Math.floor(i / 2)] : 'normal' }, where);
+          add(pack, { a: parts[0], b: parts[1], level: cells.length === 8 ? LEVEL_IDS[LEVEL_AT[i]] : 'normal' }, where);
         });
       } else {
         const parts = line.split('/');

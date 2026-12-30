@@ -64,10 +64,10 @@ test('den engelske ordbanken er like stor og like ryddig som den norske', () => 
   assert.equal(BUILTIN_EN.length, 30); const nb = new Set(BUILTIN.map(p => p.id)), ids = BUILTIN_EN.map(p => p.id), seen = new Set(), words = [];
   assert.equal(new Set(ids).size, 30); assert.equal(ids.filter(id => nb.has(id)).length, 28, `egne: ${ids.filter(id => !nb.has(id))} / ${[...nb].filter(id => !ids.includes(id))}`);
   for (const p of BUILTIN_EN) {
-    assert.equal(p.items.length, 8, p.name); for (const l of ['lett', 'normal', 'vanskelig', 'ekstrem']) assert.equal(p.items.filter(i => i.level === l).length, 2);
+    assert.equal(p.items.length, 10, p.name); for (const [l, n] of [['lett', 3], ['normal', 3], ['vanskelig', 2], ['ekstrem', 2]]) assert.equal(p.items.filter(i => i.level === l).length, n);
     for (const i of p.items) { assert.ok(!seen.has(i.id), i.id); seen.add(i.id); assert.notEqual(norm(i.a), norm(i.b)); for (const w of [i.a, i.b]) { assert.ok(w && w.length <= 40 && !/[æøå]/i.test(w), w); words.push(w); } }
   }
-  assert.equal(seen.size, 240);
+  assert.equal(seen.size, 300);
   assert.equal(buildCatalog({ sprak: 'en' })[0].name, 'Animals'); assert.equal(buildCatalog()[0].name, 'Dyr');
 });
 test('i et rom får alle sin egen tekst, men de samme ordene', () => {

@@ -41,7 +41,7 @@ export function Home({ online }) {
 
 export function Premium() {
   const items = [
-    [t`Ordpakker`, t`30 kategorier med 240 par, og egne par med interne vitser.`, 'edit', () => nav.go('ord')],
+    [t`Ordpakker`, t`30 kategorier med 300 par, og egne par med interne vitser.`, 'edit', () => nav.go('ord')],
     [t`Spesialmoduser`, t`Kaos, Dobbeltagent, Muldvarpen, Narren, Livvakten, Dusørjakt og Duellen.`, 'bolt', () => nav.go('modus', { tab: 'spesial' })],
     [t`Temaer`, t`Midnatt, Nordlys og Papir.`, 'eye', () => nav.go('innstillinger')],
     [t`Statistikk`, t`Seire, roller og gjetninger for hver vennegjeng.`, 'clock', () => nav.go('historikk')],

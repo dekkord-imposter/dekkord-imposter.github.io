@@ -95,7 +95,7 @@ Nettlesertestene følger de 15 punktene i spesifikasjonen. De går på 320, 390 
 - Testene kjører i Chromium på en datamaskin. Spillet er ikke prøvd på en ekte iPhone eller Android-telefon.
 - iPhone lar ikke nettsider vibrere.
 - Et skjermbilde eller en venn som titter over skulderen kan ingen app stoppe.
-- Ordene er 240 par i 30 kategorier. Med ett nivå valgt er det 60 par.
+- Ordene er 300 par i 30 kategorier på hvert språk. Lett og Normal har 90 par hver, Vanskelig og Ekstrem har 60.
 
 ## Lisenser
 
