@@ -39,9 +39,13 @@ export function Timer({ clock, idle, onZero }) {
 export const localClock = t => t ? { total: t.total, paused: isPaused(t), left: now => timeLeft(t, now) } : null;
 
 /* ---------- privat kort ---------- */
+// På én mobil: de som har samme ord, får hver sin forklaring på det.
+const holds = (c, w) => !!c && [c.word, c.civ, c.alt].includes(w);
+const cardOf = (s, pid) => { const c = cardFor(s, pid); return c && { ...c, parti: s.id, plass: w => s.players.filter(p => holds(cardFor(s, p.id), w)).findIndex(p => p.id === pid) }; };
+
 // Rollen står øverst og er det største på kortet. Så kommer ordet med en enkel forklaring, og nederst hva rollen gjør.
 export function CardFace({ card }) {
-  const word = (w, max) => { const hva = explain(w, card.sprak); return html`<div class="word" style=${{ '--ws': wordSize(w, max) }}>${w}</div>${hva && html`<p class="hva">${hva}</p>`}`; };
+  const word = (w, max) => { const hva = explain(w, card.sprak, card.plass?.(w), card.parti); return html`<div class="word" style=${{ '--ws': wordSize(w, max) }}>${w}</div>${hva && html`<p class="hva">${hva}</p>`}`; };
   return html`<div class=${cx('face-up', !card.role && 'unsure')} style=${{ '--rc': card.role ? `var(--r-${card.role})` : 'var(--accent)' }}>
     <header><span class="badge">${card.role ? html`<${RoleIcon} role=${card.role} size="30" />` : '?'}</span>
       <div class="who"><span class="mono">${card.role ? t`Du er` : t`Er du`}</span><h2 style=${{ '--n': Math.max(...card.label.split(/[ ]+/).map(w => w.length), card.role ? card.label.length : 0) * 0.62, '--max': card.role ? '2.7rem' : '1.9rem' }}>${card.label}</h2></div></header>
@@ -157,7 +161,7 @@ function Peek({ s, pid, setPid, onClose }) {
   }, []);
   // Etterpå får alle vite hvem som så, så ingen kan titte på andres kort i smug.
   useEffect(() => () => { if (who.current) toast(t`${who.current} så på kortet sitt.`); }, []);
-  if (p) return html`<div class="mycard again" key=${pid}><${SecretCard} name=${p.name} getCard=${() => cardFor(s, pid)} seen=${seen} onOpen=${() => { who.current = p.name; setSeen(true); }}
+  if (p) return html`<div class="mycard again" key=${pid}><${SecretCard} name=${p.name} getCard=${() => cardOf(s, pid)} seen=${seen} onOpen=${() => { who.current = p.name; setSeen(true); }}
     below=${t`Bare ${p.name} skal se kortet.`} after=${t`Samme kort som før.`} foot=${html`<${Button} onClick=${onClose}>${t`Skjul og spill videre`}<//>`} /></div>`;
   return html`<p>${t`Velg navnet ditt. Bare du skal se på skjermen.`}</p>
     <div class="picks">${mayPeek(s).map(id => html`<button type="button" class="pick" key=${id} onClick=${() => { setPid(id); buzz(8); }}><${Avatar} p=${player(s, id)} size="38" /><b style="text-align:left">${player(s, id).name}</b><${Icon} n="chev" size="18" /></button>`)}</div>`;
@@ -185,7 +189,7 @@ function Deal({ s, menu }) {
   const pid = dealTurn(s), p = player(s, pid), i = s.step.done.length + 1, n = s.active.length, seen = s.step.seen;
   return html`<${Stage} left=${s.step.open ? t`Privat kort` : t`Utdeling`} right=${t`${i} av ${n}`} menu=${!s.step.open && menu} bars=${html`<${Bars} n=${n} on=${i} />`}>
     <p class="sub" style=${{ visibility: s.step.open ? 'hidden' : 'visible', marginBottom: '-4px' }}>${seen ? t`Kortet tilhører` : t`Gi mobilen til`}</p>
-    <${SecretCard} name=${p.name} getCard=${() => cardFor(s, pid)} seen=${seen} onOpen=${() => play('open', { pid })} onClose=${() => play('close')}
+    <${SecretCard} name=${p.name} getCard=${() => cardOf(s, pid)} seen=${seen} onOpen=${() => play('open', { pid })} onClose=${() => play('close')}
       below=${s.rules.namedVotes && !s.rules.simple ? html`${t`Bare ${p.name} skal se kortet. Stemmene vises med navn etter partiet.`}` : t`Bare ${p.name} skal se kortet.`}
       foot=${html`<${Button} arrow onClick=${() => play('confirm', { pid })}>${t`Skjul og gå videre`}<//>`} />
   <//>`;

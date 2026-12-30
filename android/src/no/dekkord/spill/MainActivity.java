@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
   private static final int VELG_FIL = 1;
   private WebView web;
   private ValueCallback<Uri[]> venter;
+  private volatile boolean storTekst;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -39,7 +40,8 @@ public class MainActivity extends Activity {
     s.setDomStorageEnabled(true);
     s.setSupportZoom(false);
     s.setAllowContentAccess(true);
-    s.setTextZoom(Math.min(s.getTextZoom(), 130)); // Følger telefonens tekststørrelse så langt skjermene tåler.
+    storTekst = s.getTextZoom() >= 110;
+    s.setTextZoom(100); // Android ville ganget hver skrift for seg, og da la tekstene seg oppå hverandre. Spillet bruker «Stor tekst» i stedet.
     web.addJavascriptInterface(new Bro(), "DekkordApp");
     web.setWebViewClient(new WebViewClient() {
       // Lenker ut av spillet åpnes aldri her inne.
@@ -77,6 +79,9 @@ public class MainActivity extends Activity {
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
   private final class Bro {
+    // Er teksten på telefonen stilt opp, er den større i spillet også.
+    @JavascriptInterface public boolean bigText() { return storTekst; }
+
     @JavascriptInterface public void awake(final boolean paa) {
       runOnUiThread(new Runnable() { @Override public void run() {
         if (paa) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

@@ -15,7 +15,7 @@ let css = read('css/app.css').toString().replace(/url\(["']?\.\.\/(fonts\/[^"')]
 css = (await build({ stdin: { contents: css, loader: 'css' }, minify: true, write: false, target: 'es2022' })).outputFiles[0].text;
 const icon = `data:image/svg+xml,${encodeURIComponent(read('icons/ikon.svg').toString())}`;
 let page = read('spill.html').toString()
-  .replace(/<!-- Adressen til[^\n]*\n<meta name="dekkord-server"[^\n]*\n/, '').replace(/<link rel="manifest"[^>]*>\n?/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '')
+  .replace(/<!-- Adressen til[^\n]*\n<meta name="dekkord-server"[^\n]*\n/, '').replace(/<link rel="manifest"[^>]*>\n?/, '').replace(/<script src="js\/tidlig.js"><\/script>\n/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '')
   .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${icon}">`).replace(/<link rel="(modulepreload|preload)"[^>]*>\n?/g, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}</style>`).replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">${js.replace(/<\/script/gi, '<\\/script')}</script>`);
 const about = 'DEKKORD er et selskapsspill på norsk og engelsk for 3 til 20 venner rundt én mobil, i samme sjanger som Imposter, Undercover og Mr. White. Alle får et hemmelig ord, men noen får et annet ord eller ikke noe ord. Spillerne holder inne et kort for å se ordet, gir hint, diskuterer og stemmer. Mørk flate med lavendelfargede kort og en maske.';

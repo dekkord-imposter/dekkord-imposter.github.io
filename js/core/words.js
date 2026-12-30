@@ -66,11 +66,19 @@ export function pool(catalog, { packs, levels, needPair = true }) {
 
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length)];
 
+// Ordene mobilen har sett før, hviler så lenge som mulig. «seen» har de eldste først.
+// Minst en firedel av utvalget er alltid ledig, så trekningen ikke blir forutsigbar. Da slippes de eldste først.
+export function resting(items, seen) {
+  const ids = new Set(items.map(i => i.id)), known = [...new Set([...seen].reverse())].reverse().filter(id => ids.has(id));
+  return known.slice(Math.max(0, Math.ceil(ids.size / 4) - (ids.size - known.length)));
+}
+export const pairIdOf = (catalog, word) => { const w = norm(word); if (w) for (const p of catalog) for (const i of p.items) if (norm(i.a) === w || norm(i.b) === w) return i.id; return null; };
+
 // Trekker uten tilbakelegging. Kategori først, så nivå, så ord. Da får små pakker samme sjanse som store.
 // Tullerunden: alle er Imposter og får hvert sitt ord fra samme kategori. Ingen står igjen med tomt kort.
-export function drawEach(catalog, packs, n, rng) {
-  const words = p => [...new Map(p.items.filter(i => !i.off).flatMap(i => [i.a, i.b]).filter(Boolean).map(w => [norm(w), w])).values()];
-  const ids = new Set(packIds(catalog, packs)), all = catalog.filter(p => ids.has(p.id)).map(p => ({ name: p.name, list: words(p) }));
+export function drawEach(catalog, packs, n, rng, seen = []) {
+  const old = new Set(seen), words = (p, all) => [...new Map(p.items.filter(i => !i.off && (all || !old.has(i.id))).flatMap(i => [i.a, i.b]).filter(Boolean).map(w => [norm(w), w])).values()];
+  const ids = new Set(packIds(catalog, packs)), own = catalog.filter(p => ids.has(p.id)), full = own.map(p => ({ name: p.name, list: words(p, true) })), unseen = own.map(p => ({ name: p.name, list: words(p) })).filter(p => p.list.length >= Math.max(n, 2)), all = unseen.length ? unseen : full;
   const most = Math.max(0, ...all.map(p => p.list.length)), fit = all.filter(p => p.list.length >= Math.min(n, most) && p.list.length > 1);
   if (!fit.length) return drawEach(catalog.filter(p => p.builtin), 'alle', n, rng);
   const p = pick(fit, rng), bag = [...p.list], out = [];

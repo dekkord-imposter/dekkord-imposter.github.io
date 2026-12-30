@@ -35,9 +35,9 @@ export const lokalt = {
     await p.tap('Velg spill'); await has(p, '3 sivile · 1 Imposter · 1 Mr. White'); await p.tap('Del ut kort'); await p.btn('Hold for å se').waitFor(); clean(p); return p;
   },
   '03 seks spillere får riktige kort': async ({ browser, url, snap }) => {
-    const p = await open(browser, url), t = []; await p.tap('Spill på én mobil'); await has(p, '4 sivile · 1 Imposter · 1 Mr. White'); await p.tap('Del ut kort');
-    await p.deal(6, async i => { t.push(await p.locator('.face-up').innerText()); });
-    for (const i of [0, 3, 4, 5]) { assert.match(t[i], /Lilje/); assert.equal(t[i], t[0]); } assert.match(t[1], /Tulipan/); assert.match(t[0], /Du er\s+Sivil/i); assert.match(t[1], /Du er\s+Imposter/i); assert.match(t[2], /Du er\s+Mr\. White/i); assert.match(t[2], /Du har ikke\s+fått noe ord/); assert.ok(!/Lilje|Tulipan/.test(t[2])); clean(p); return p;
+    const p = await open(browser, url), t = [], hva = []; await p.tap('Spill på én mobil'); await has(p, '4 sivile · 1 Imposter · 1 Mr. White'); await p.tap('Del ut kort');
+    await p.deal(6, async i => { hva.push((await p.locator('.face-up .hva').allInnerTexts()).join()); t.push((await p.locator('.face-up').innerText()).replace(hva[i] || '-', 'FORKLARING')); });
+    for (const i of [0, 3, 4, 5]) { assert.match(t[i], /Lilje/); assert.equal(t[i], t[0]); } assert.equal(new Set(hva).size, 6, 'bare forklaringen er ulik'); assert.match(t[1], /Tulipan/); assert.match(t[0], /Du er\s+Sivil/i); assert.match(t[1], /Du er\s+Imposter/i); assert.match(t[2], /Du er\s+Mr\. White/i); assert.match(t[2], /Du har ikke\s+fått noe ord/); assert.ok(!/Lilje|Tulipan/.test(t[2])); clean(p); return p;
   },
   '04 kortet er privat': async ({ browser, url }) => {
     const p = await open(browser, url); await p.tap('Spill på én mobil'); await p.tap('Del ut kort'); const btn = p.btn('Hold for å se'), secret = async () => assert.ok(!/Lilje|Tulipan/.test(await p.content()), 'ordet ligger igjen i siden');

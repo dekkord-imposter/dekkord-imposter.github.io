@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { FIX, NAMES, open } from './felles.mjs';
 import { startSky } from '../skyserver.js';
-import { explain } from '../../js/core/forklar.js';
+import { explain, explainAll } from '../../js/core/forklar.js';
 
 const draft = rules => ({ groupId: null, name: 'Gjengen', players: [], rules });
 async function inn(p, n, code) {
@@ -12,11 +12,11 @@ async function inn(p, n, code) {
 }
 
 export const nyversjon = {
-  '47 hvert ord har en enkel forklaring på kortet, på resultatet og i ordlista': async ({ browser, url, snap }) => {
+  '47 spillerne får hver sin forklaring på ordet, og den står på resultatet og i ordlista': async ({ browser, url, snap }) => {
     const p = await open(browser, url, { fix: { ...FIX, roles: { Henrik: 'imposter', Even: 'mrwhite', Sara: 'agent' } } }); await p.tap('Spill på én mobil'); await p.tap('Del ut kort'); const seen = [];
     await p.deal(6, async i => { seen.push(await p.locator('.face-up .hva').allInnerTexts()); if (i === 0) await snap?.(p, 'forklaring'); });
-    const civ = explain('Lilje', 'nb'), alt = explain('Tulipan', 'nb'); assert.ok(civ && alt); assert.deepEqual(seen, [[civ], [alt], [], [civ, alt], [civ], [civ]], 'hver spiller får bare forklaring på sitt eget ord');
-    assert.ok(!(await p.locator('#app').innerText()).includes(civ), 'forklaringen er borte når kortet er lukket');
+    const civ = explain('Lilje', 'nb'), alt = explain('Tulipan', 'nb'); assert.ok(civ && alt); const L = explainAll('Lilje', 'nb'), T = explainAll('Tulipan', 'nb'); assert.deepEqual(seen.map(x => x.map(e => L.includes(e) ? 'L' : T.includes(e) ? 'T' : '?').join('')), ['L', 'T', '', 'LT', 'L', 'L'], 'hver spiller får bare forklaring på sitt eget ord'); assert.equal(new Set(seen.map(x => x[0]).filter(e => L.includes(e))).size, 4, 'ingen har samme forklaring');
+    { const now = await p.locator('#app').innerText(); assert.ok(![...L, ...T].some(e => now.includes(e)), 'forklaringen er borte når kortet er lukket'); }
     const q = await open(browser, url, { names: ['Olav', 'Henrik', 'Sara'], fix: { ...FIX, roles: { Henrik: 'imposter' } }, rules: { mode: 'klassisk' } }); await q.tap('Spill på én mobil'); await q.tap('Del ut kort'); await q.deal(3); await q.hints(3); await q.allVote('Henrik', ['Olav', 'Henrik', 'Sara'], 'Olav'); await q.tap('Vis resultatet'); await q.tap('Fortsett'); await q.getByText('Henrik er ute').waitFor(); await q.tap('Fortsett');
     await q.locator('.rcard').first().waitFor(); assert.deepEqual(await q.locator('.rcard .hva').allInnerTexts(), [civ, alt]); await q.waitForTimeout(1300); await snap?.(q, 'forklaring-resultat'); assert.deepEqual(q.errors, []); await q.context().close();
     await p.goto(url); await p.tap('Ord'); await p.btn(/^Blomster og planter/).click(); await p.btn(/^Lilje \/ Tulipan/).click(); assert.deepEqual(await p.locator('.fakta dd').allInnerTexts(), [civ, alt]); await snap?.(p, 'forklaring-ordliste'); assert.deepEqual(p.errors, []); return p;
@@ -26,7 +26,7 @@ export const nyversjon = {
     try {
       for (const n of ['Olav', 'Henrik', 'Sara']) { P[n] = await open(browser, s.url, { names: [], fix, lang: n === 'Sara' ? 'en' : 'nb', store: { seenHow: true, draft: draft({ mode: 'klassisk' }) } }); code = await inn(P[n], n, code); }
       await P.Olav.getByText('3 spillere').waitFor(); await P.Olav.tap('Del ut kort'); const get = n => P[n].hold(() => P[n].locator('.face-up .hva').innerText());
-      assert.equal(await get('Olav'), explain('Island', 'nb')); assert.equal(await get('Sara'), explain('Island', 'nb'), 'landet, ikke en øy'); assert.equal(await get('Henrik'), explain('Danmark', 'nb')); await snap?.(P.Sara, 'forklaring-nett');
+      const a = await get('Olav'), b = await get('Sara'), c = await get('Henrik'), I = explainAll('Island', 'nb'); assert.ok(I.includes(a)); assert.ok(I.includes(b), 'landet, ikke en øy'); assert.notEqual(a, b, 'to sivile får hver sin'); assert.ok(explainAll('Danmark', 'nb').includes(c)); assert.equal(await get('Olav'), a, 'den samme hver gang'); await snap?.(P.Sara, 'forklaring-nett');
       for (const n in P) assert.deepEqual(P[n].errors, [], n);
     } finally { s.stop(); await Promise.all(Object.values(P).map(p => p.context().close())); }
   },
@@ -56,5 +56,34 @@ export const nyversjon = {
       await m.reload(); await m.locator('#rom', { hasText: '1' }).waitFor(); await m.getByRole('button', { name: 'Logg ut' }).click(); assert.equal(await m.evaluate(() => localStorage['dekkord:1:moderator'] ?? null), null); assert.deepEqual(errs, []);
       for (const n in P) assert.deepEqual(P[n].errors.filter(e => !/Failed to load|ERR_/.test(e)), [], n);
     } finally { s.stop(); await ctx.close(); await Promise.all(Object.values(P).map(p => p.context().close())); }
+  },
+  '50 den som åpner siden, får nyeste versjon med en gang, men et parti blir aldri avbrutt': async ({ browser }) => {
+    const s = await startSky({ allowFixture: true }), ver = p => p.evaluate(async () => (await (await fetch('js/ui/settings.js')).text()).match(/VERSION = '([\d.]+)'/)[1]);
+    const put = v => { s.server.endre = (f, d) => f === '/sw.js' ? String(d).replace(/VERSION = '\w+'/, `VERSION = 'v${v}'`) : f === '/js/ui/settings.js' ? String(d).replace(/VERSION = '[\d.]+'/, `VERSION = '${v}'`) : d; };
+    let p = null; try {
+      p = await open(browser, s.url, { fix: { ...FIX, sjekk: 300 } }); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller); put('98.1');
+      await p.goto(s.url); await p.getByText('Spillet er oppdatert.').waitFor({ timeout: 15000 }); assert.equal(await ver(p), '98.1', 'ny versjon på første besøk'); await p.btn('Spill på én mobil').waitFor();
+      let loads = 0; p.on('load', () => loads++); await p.tap('Spill på én mobil'); await p.tap('Del ut kort'); await p.deal(1); put('98.2');
+      await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), ny = new Promise(f => navigator.serviceWorker.addEventListener('controllerchange', f, { once: true })); await r.update(); await ny; }); await p.waitForTimeout(1500); assert.equal(loads, 0, 'partiet blir ikke avbrutt'); await p.getByText(/2 av 6/i).waitFor();
+      await p.tap('Spillmeny'); await p.tap('Avslutt partiet'); await p.getByRole('dialog', { name: 'Avslutte partiet?' }).getByRole('button', { name: 'Avslutt partiet' }).click(); await p.getByText('Spillet er oppdatert.').waitFor({ timeout: 15000 }); assert.equal(await ver(p), '98.2'); assert.equal(loads, 1, 'nøyaktig én gang'); await p.waitForTimeout(1500); assert.equal(loads, 1);
+      const code = await inn(p, 'Olav'); put('98.3'); await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }); for (let i = 0; loads < 2 && i < 60; i++) await p.waitForTimeout(250); // I venterommet tar den også over, og spilleren er fortsatt med.
+      await p.getByText('Olav (deg)').waitFor({ timeout: 15000 }); assert.equal(await p.locator('.code').innerText().then(t => t.replace(/\s/g, '')), code); assert.equal(await ver(p), '98.3'); assert.equal(loads, 2);
+      assert.deepEqual(p.errors.filter(e => !/Failed to load|ERR_/.test(e)), []);
+    } finally { s.stop(); await p?.context().close(); }
+  },
+  '51 ord kommer ikke igjen i en ny gjeng, i et nytt rom eller etter et avbrutt parti': async ({ browser }) => {
+    const s = await startSky({}), P = {}, seen = []; let code;
+    try {
+      const store = { seenHow: true, draft: draft({ mode: 'klassisk', levels: ['ekstrem'] }) }; for (const n of ['Olav', 'Henrik', 'Sara']) P[n] = await open(browser, s.url, { names: [], fix: null, store });
+      const sett = p => p.evaluate(() => JSON.parse(localStorage['dekkord:1:sett'] ?? '[]'));
+      for (let room = 0; room < 2; room++) { // To rom etter hverandre, som to ulike kvelder. Partiene avbrytes, så ingen får se resultatet.
+        code = null; for (const n of ['Olav', 'Henrik', 'Sara']) code = await inn(P[n], n, code); await P.Olav.getByText('3 spillere').waitFor();
+        await P.Olav.tap('Del ut kort'); for (const n in P) await P[n].btn('Hold for å se').waitFor(); const now = await sett(P.Olav); assert.equal(now.length, seen.length + 1, 'ordet huskes med en gang'); seen.push(now.at(-1)); for (const n in P) assert.equal((await sett(P[n])).at(-1), seen.at(-1), n + ' husker det samme');
+        for (const p of Object.values(P)) { await p.evaluate(async () => { const m = await import('./js/net.js'); await m.leave(); }); await p.goto(s.url); }
+      }
+      assert.equal(new Set(seen).size, 2);
+      const sent = await P.Olav.evaluate(async () => { const { resting } = await import('./js/core/words.js'), { wordStatus } = await import('./js/local.js'), { db } = await import('./js/store.js'); return resting(wordStatus(db.draft.rules, 3).items, db.sett); }); assert.deepEqual([...sent].sort(), [...seen].sort(), 'verten ber serveren om å unngå dem');
+      for (const n in P) assert.deepEqual(P[n].errors, [], n);
+    } finally { s.stop(); await Promise.all(Object.values(P).map(p => p.context().close())); }
   },
 };

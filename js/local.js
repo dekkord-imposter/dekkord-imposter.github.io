@@ -1,9 +1,9 @@
 // Styrer partier på én mobil: starter, lagrer, avslutter og teller.
-import { db, set, patch, saveGroup } from './store.js';
+import { db, set, patch, saveGroup, sawPairs } from './store.js';
 import { act, createGame, GameError, planGame, remember } from './core/game.js';
 import { lang, t } from './core/lang.js';
 import { eitherBad, modeById, needsPair, resolveCounts, setupProblem } from './core/rules.js';
-import { buildCatalog, drawEach, drawWord, packIds, pool, reshuffle } from './core/words.js';
+import { buildCatalog, drawEach, drawWord, packIds, pairIdOf, pool, reshuffle, resting } from './core/words.js';
 import { addRecord, countGame, jokeIsNext, makeRecord, newSeries, seriesDone } from './core/evening.js';
 import { newId, random } from './core/rng.js';
 import { lockTaps, nav, sound, toast, buzz, turn } from './ui/lib.js';
@@ -58,7 +58,7 @@ export function startLocal({ mix = false } = {}) {
   let used = usedWords();
   if (mix) { used = reshuffle(items, used); set('used', { ...db.used, [g.id]: used }); }
   // Tullerunden trenger bare et kategorinavn, og bruker ikke opp noe ord.
-  let word = plan.each ? drawEach(catalog(), rules.packs, players.length, random) : plan.joke ? drawWord(pool(catalog(), { packs: 'alle', levels: ['lett', 'normal'] }), [], random) : drawWord(items, used, random, plan.needPair);
+  let word = plan.each ? drawEach(catalog(), rules.packs, players.length, random, db.sett) : plan.joke ? drawWord(pool(catalog(), { packs: 'alle', levels: ['lett', 'normal'] }), [], random) : drawWord(items, [...resting(items.filter(i => !used.includes(i.id)), db.sett), ...used], random, plan.needPair); // Bare ord gjengen ikke har hatt, og helst ord mobilen ikke har sett.
   if (!word) return { empty: true };
 
   const fx = fixture(), byName = n => players.find(p => p.name === n)?.id;
@@ -72,6 +72,7 @@ export function startLocal({ mix = false } = {}) {
 
   const game = createGame({ id: newId('p'), players, rules, plan, word, rng: random, now: Date.now(), past, forceRoles: force, forceStart: fx?.start ? byName(fx.start) : null });
   if (!plan.joke) set('used', { ...db.used, [g.id]: [...used.filter(id => id !== word.pairId), word.pairId] });
+  sawPairs(plan.each ? word.each.map(w => pairIdOf(catalog(), w)) : plan.joke ? [] : [word.pairId]);
   set('past', { ...db.past, [g.id]: remember(past, game) }); // Også partier som avbrytes, for kortene er sett.
   set('series', series);
   set('live', { game, groupId: g.id, seriesId: series?.id ?? null, savedAt: Date.now() });

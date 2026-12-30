@@ -15,7 +15,7 @@ export const STARTER_SETS = [
 const fresh = () => ({
   settings: { ...DEFAULT_SETTINGS }, seenHow: false,
   groups: [], sets: STARTER_SETS, draft: { groupId: null, name: 'Gjengen', players: [], rules: { ...DEFAULT_RULES } },
-  custom: [], edits: {}, used: {}, history: [], series: null, live: null, past: {}, net: null, myName: '', lang: null, // null: språket er ikke valgt siden spillet ble åpnet
+  custom: [], edits: {}, used: {}, sett: [], history: [], series: null, live: null, past: {}, net: null, myName: '', lang: null, // null: språket er ikke valgt siden spillet ble åpnet
 });
 
 export let persistent = true;
@@ -41,6 +41,7 @@ for (const k of Object.keys(db)) {
 }
 if (!isLang(db.lang)) db.lang = null;
 setLang(db.lang);
+if (!db.sett.length) db.sett = [...new Set(Object.values(db.used).flat())]; // Eldre versjoner hadde bare én liste per gjeng.
 db.draft.rules = sanitizeRules(db.draft.rules);
 db.sets = db.sets.filter(s => s?.rules).map(s => ({ ...s, rules: sanitizeRules(s.rules) }));
 // Et avbrutt parti hentes alltid frem med lukkede kort og stoppet klokke.
@@ -60,6 +61,8 @@ export function set(key, value) {
   }
   notify();
 }
+// Alle ord denne mobilen har sett, uansett gjeng og om det var på nett. De nyeste ligger sist.
+export const sawPairs = ids => { const now = ids.filter(id => typeof id === 'string'); if (now.length && now.join() !== db.sett.slice(-now.length).join()) set('sett', [...db.sett.filter(id => !now.includes(id)), ...now].slice(-2000)); };
 export const patch = (key, part) => set(key, { ...db[key], ...part });
 export const setRules = part => patch('draft', { rules: { ...db.draft.rules, ...part } });
 export function wipe() {

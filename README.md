@@ -70,7 +70,7 @@ Språket velges hver gang nettsiden eller spillet åpnes. Valget ligger i `sessi
 
 - Teksten i koden er norsk og skrives som t`…`. `js/core/en.js` har den engelske teksten til hver av dem. Mangler en tekst, feiler `npm test`.
 - `js/core/wordbank.js` og `js/core/wordbank.en.js` har ordene. De engelske parene er egne par, ikke oversettelser.
-- `js/core/forklar.nb.js` og `js/core/forklar.en.js` har én enkel forklaring per ord. Et nytt ord må få en forklaring som ikke nevner det andre ordet i paret. `npm test` sier fra om noe mangler.
+- `js/core/forklar.nb.js` og `js/core/forklar.en.js` har fem ulike forklaringer per ord, med `|` mellom. Spillere med samme ord får hver sin, for ellers kunne en si den høyt og avsløre Imposteren. Et nytt ord må få fem forklaringer som ikke nevner det andre ordet i paret. `npm test` sier fra om noe mangler.
 - Egne ordpakker hører til språket de ble laget på.
 - På nett får hver spiller sitt eget språk. Ordene følger språket til verten.
 - `en/index.html` lages av `npm run build` fra `index.html`. Den engelske teksten står i `tools/side-en.mjs`.
@@ -92,7 +92,7 @@ Trekningen er tilfeldig, men husker de åtte siste partiene i gjengen (`past` i 
 | `js/ui/` | Skjermene. |
 | `js/store.js` | Lagring på enheten. |
 | `js/net.js`, `server/` | Nettspill. Serveren trekker roller og ord, og sender hver spiller bare sitt eget kort. |
-| `sw.js` | Bruk uten nett. Kjør `npm run build` etter endringer, slik at mobilene henter ny versjon. |
+| `sw.js` | Bruk uten nett. Kjør `npm run build` etter endringer, slik at mobilene henter ny versjon. Den tar over med en gang på forsiden og i venterommet, aldri midt i et parti (`js/omstart.js`). |
 
 ## Tester
 

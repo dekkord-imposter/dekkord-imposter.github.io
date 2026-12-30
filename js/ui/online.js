@@ -7,8 +7,8 @@ import { Result } from './result.js';
 import { db, patch, set, NAME_MAX } from '../store.js';
 import { modeById, setupProblem } from '../core/rules.js';
 import { lang, t } from '../core/lang.js';
-import { clean, hintProblem, HINT_PROBLEMS } from '../core/words.js';
-import { catalog, startProblem } from '../local.js';
+import { clean, hintProblem, HINT_PROBLEMS, resting } from '../core/words.js';
+import { catalog, startProblem, wordStatus } from '../local.js';
 import { connect, createRoom, joinRoom, leave, net, probe, roomLink, send } from '../net.js';
 import { encode } from '../vendor/uqr.js';
 import { HostButton, HostPanel } from './vert.js';
@@ -57,7 +57,7 @@ export function Qr({ text }) {
   return html`<div class="qr" role="img" aria-label=${t`QR-kode til rommet`}><svg viewBox=${`0 0 ${size} ${size}`} shape-rendering="crispEdges"><path d=${d} fill="#101019" /></svg></div>`;
 }
 const packsFor = rules => { const own = catalog().filter(p => !p.builtin); return rules.packs === 'alle' ? own : own.filter(p => rules.packs.includes(p.id)); };
-const startPack = (rules, extra = {}) => ({ custom: packsFor(rules), edits: db.edits, used: db.used.nett ?? [], fixture: globalThis.__DEKKORD_TEST__ ?? undefined, ...extra });
+const startPack = (rules, extra = {}) => ({ custom: packsFor(rules), edits: db.edits, used: resting(wordStatus(rules, 3).items, db.sett), fixture: globalThis.__DEKKORD_TEST__ ?? undefined, ...extra });
 
 function Lobby({ v, out }) {
   const { host, ready } = v.me, r = host ? db.draft.rules : v.rules, m = modeById(r.mode), here = v.members.filter(x => x.on && !x.rest), wait = here.filter(x => !x.ready), problem = host ? startProblem(r, here.length)?.why : setupProblem(r, here.length);
@@ -120,7 +120,8 @@ function NetGame({ v, out }) {
       <div class="stack gap"><${Button} onClick=${() => setMenu(false)}>${t`Spill videre`}<//>${me.card && !(s.phase === 'utdeling' && !s.step.done.includes(me.id)) && html`<${Button} kind="line" icon="card" onClick=${() => setMenu('kort')}><span class="two">${t`Se kortet ditt igjen`}<small>${t`Hvis du har glemt ordet`}</small></span><//>`}${me.host && html`<${Button} kind="line" onClick=${async () => { if (await ask({ title: t`Dele ut på nytt?`, text: t`Partiet avbrytes uten poeng, og alle får nye kort.`, yes: t`Del ut nye kort`, danger: true })) abort(true); }}>${t`Avbryt og del ut på nytt`}<//><${Button} kind="line" onClick=${() => abort(false)}>${t`Tilbake til venterommet`}<//>`}<${Button} kind="quiet" onClick=${() => { setMenu(false); out(); }}>${t`Forlat rommet`}<//></div><//>`}`;
 }
 const Waiting = ({ children }) => html`<p class="lead" role="status" style="text-align:center;padding:12px 0">${children}</p>`;
-const myCard = () => net.view?.me.card && { ...net.view.me.card, sprak: net.view.sprak }; // Ordene kan være på et annet språk enn mobilen.
+// Ordene kan være på et annet språk enn mobilen. Plassen ved bordet bestemmer hvilken forklaring man får, så to spillere sjelden har den samme.
+const myCard = () => { const v = net.view; return v?.me.card && { ...v.me.card, sprak: v.sprak, parti: v.game?.id, plass: () => Math.max(0, v.game?.players.findIndex(p => p.id === v.me.id) ?? 0) }; };
 const MyCard = ({ me }) => { const [open, setOpen] = useState(false); return html`<${Button} kind="text" icon="card" onClick=${() => setOpen(true)}>${t`Se kortet ditt`}<//>${open && html`<${Sheet} title=${t`Kortet ditt`} onClose=${() => setOpen(false)}><div class="mycard"><${SecretCard} name="" getCard=${myCard} below=${t`Pass på at ingen ser skjermen.`} /></div><//>`}`; };
 
 function NDeal({ v, s, me, go, menu }) {

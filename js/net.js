@@ -1,7 +1,7 @@
 // Forbindelsen til rommet. Lever utenfor skjermene, slik at den tåler at verten åpner innstillinger.
-import { db, set, notify } from './store.js';
+import { db, set, notify, sawPairs } from './store.js';
 import { addRecord } from './core/evening.js';
-import { norm } from './core/words.js';
+import { buildCatalog, norm, pairIdOf } from './core/words.js';
 import { lang, t } from './core/lang.js';
 
 const remote = () => !!document.querySelector('meta[name=dekkord-server]')?.content?.trim();
@@ -90,9 +90,14 @@ function take(v) {
   const was = net.view; tries = 0; net.state = 'pa'; net.at = Date.now(); net.view = v;
   if (was && was.code === v.code) net.onNews?.(v, was);
   if (v.rec) { v.rec.sprak ??= v.sprak; keep(v.rec); }
+  sawCard(v);
   if (v.status !== 'lobby' && v.me.playing) net.onGame?.();
   notify();
 }
+// Ordet huskes med en gang kortet er delt ut, så det ikke kommer igjen i neste rom selv om partiet avbrytes.
+let sawGame = null;
+const bankOf = sprak => buildCatalog({ custom: db.custom, sprak });
+function sawCard(v) { const w = v.me.card?.word ?? v.me.card?.civ; if (w && v.game && v.game.id !== sawGame) { sawGame = v.game.id; sawPairs([pairIdOf(bankOf(v.sprak), w)]); } }
 function gone() { const was = db.net; drop(); if (was) net.onGone?.(); }
 function drop() { run++; ctrl?.abort(); stop(); clearTimeout(timer); net.view = null; net.state = 'av'; if (db.net) set('net', null); else notify(); }
 export async function leave() { const p = send('ga'); drop(); await p; }
@@ -100,7 +105,10 @@ export async function leave() { const p = send('ga'); drop(); await p; }
 // Resultatet lagres hos hver enkelt. Statistikken på nett følger navnet, siden ID-ene er nye i hvert rom.
 function keep(rec) {
   if (db.history.some(h => h.id === rec.id)) return;
-  const used = () => set('used', { ...db.used, nett: [...new Set([...(db.used.nett ?? []), ...(rec.pairId ? [rec.pairId] : [])])] });
+  const used = () => {
+    sawPairs(rec.each ? Object.values(rec.each).map(w => pairIdOf(bankOf(rec.sprak), w)) : [rec.pairId]);
+    if (rec.pairId) set('used', { ...db.used, nett: [...new Set([...(db.used.nett ?? []), rec.pairId])] });
+  };
   if (rec.winner === 'ingen') { if (rec.pairId && !db.used.nett?.includes(rec.pairId)) used(); return; } // Et parti som måtte stoppe, teller ikke.
   let t = JSON.stringify(rec); for (const p of rec.players) t = t.replaceAll(JSON.stringify(p.id), JSON.stringify('navn:' + norm(p.name)));
   const r = JSON.parse(t); set('history', addRecord(db.history, r)); used();

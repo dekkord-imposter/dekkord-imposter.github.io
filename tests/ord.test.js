@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILTIN, builtin, buildCatalog, checkItem, levelName, drawEach, drawWord, exportPacks, makeItem, pairId, parseImport, pool, reshuffle } from '../js/core/words.js';
+import { BUILTIN, builtin, buildCatalog, checkItem, levelName, drawEach, drawWord, exportPacks, makeItem, pairId, pairIdOf, parseImport, pool, reshuffle, resting } from '../js/core/words.js';
 import { DEFAULT_RULES, MODES, ROLES, rulesSummary, sanitizeRules } from '../js/core/rules.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { seeded } from '../js/core/rng.js';
@@ -93,3 +93,17 @@ test('nettsiden stemmer med spillet, på begge språk', () => { for (const [l, f
   for (const [, id] of page.matchAll(/href="#([\w-]+)"/g)) assert.ok(id === 'top' || page.includes(`id="${id}"`), `#${id} finnes ikke`);
 }); });
 test('den engelske nettsiden er bygget av den norske', () => { const f = n => readFileSync(new URL('../' + n, import.meta.url), 'utf8'); assert.equal(f('en/index.html'), english(f('index.html')), 'kjør «npm run build»'); });
+
+test('ord mobilen har sett, hviler så lenge som mulig, også i en ny gjeng eller et nytt rom', () => {
+  const cat = buildCatalog(), items = pool(cat, { packs: 'alle', levels: ['normal'] }), n = items.length, rng = seeded(5); let sett = [];
+  const draw = own => { const w = drawWord(items, [...resting(items.filter(i => !own.includes(i.id)), sett), ...own], rng); sett = [...sett.filter(x => x !== w.pairId), w.pairId]; return w.pairId; };
+  const got = []; for (let day = 0; day < 20; day++) { const own = []; for (let g = 0; g < 10; g++) { const id = draw(own); own.push(id); got.push(id); } } // Ny gjeng hver dag, så den vanlige listen er tom.
+  for (let i = 0; i < got.length; i++) { const last = got.lastIndexOf(got[i], i - 1); if (i && last >= 0) assert.ok(i - last > n * 0.6, `kom igjen etter ${i - last} partier av ${n} ord`); }
+  assert.deepEqual(resting(items, []), []); assert.deepEqual(resting(items, ['finnes-ikke']), []); assert.equal(resting(items, items.map(i => i.id)).length, n - Math.ceil(n / 4)); assert.ok(!resting(items, items.map(i => i.id)).includes(items[0].id), 'de eldste slippes først');
+  assert.equal(pairIdOf(cat, ' vaffel '), pairIdOf(cat, 'Pannekake')); assert.equal(pairIdOf(cat, 'Onkel Kåre'), null); assert.equal(pairIdOf(cat, null), null);
+});
+test('tullerunden velger også ord mobilen ikke har sett', () => {
+  const cat = buildCatalog(); let sett = []; const seen = new Set(); let again = 0;
+  for (let i = 0; i < 40; i++) { const r = drawEach(cat, 'alle', 5, seeded(i), sett); assert.equal(new Set(r.each).size, 5); for (const w of r.each) { if (seen.has(w)) again++; seen.add(w); } sett = [...sett, ...r.each.map(w => pairIdOf(cat, w))]; }
+  assert.equal(again, 0); assert.equal(drawEach(cat, 'alle', 5, seeded(1), cat.flatMap(p => p.items.map(i => i.id))).each.length, 5, 'er alt sett, brukes alt igjen');
+});

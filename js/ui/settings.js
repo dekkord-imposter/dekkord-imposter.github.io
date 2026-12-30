@@ -6,11 +6,11 @@ import { LANGS, lang, say, t } from '../core/lang.js';
 import { connect } from '../net.js';
 import { install } from '../install.js';
 
-export const VERSION = '2.0';
+export const VERSION = '2.1';
 export const THEMES = [['midnatt', 'Midnatt', 'Dyp fiolett og lavendel'], ['nordlys', 'Nordlys', 'Mørk sjøgrønn og mint'], ['papir', 'Papir', 'Varme lyse flater og svart blekk']];
 export function applySettings() {
   const s = db.settings, d = document.documentElement;
-  d.lang = lang(); d.dataset.theme = s.theme; d.toggleAttribute('data-big', s.big); d.toggleAttribute('data-calm', s.calm);
+  d.lang = lang(); d.dataset.theme = s.theme; d.toggleAttribute('data-big', s.big || !!globalThis.DekkordApp?.bigText?.()); d.toggleAttribute('data-calm', s.calm);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(d).getPropertyValue('--bg').trim());
 }
 // Første skjerm. Alt etter den er på språket som blir valgt.
