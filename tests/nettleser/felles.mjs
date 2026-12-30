@@ -24,7 +24,7 @@ export async function open(browser, url, { w = 390, h = 844, scale = 1, fix = FI
     if (sessionStorage.sadd) return; sessionStorage.sadd = 1;
     const put = (k, v) => localStorage.setItem('dekkord:1:' + k, JSON.stringify(v));
     if (players.length) { put('seenHow', true); put('draft', { groupId: null, name: 'Gjengen', players, rules }); }
-    put('settings', settings); if (lang) put('lang', lang); for (const k in store) put(k, store[k]);
+    put('settings', settings); if (lang) sessionStorage.setItem('dekkord:1:lang', JSON.stringify(lang)); for (const k in store) put(k, store[k]);
   }, { fix, players: names.map(player), rules, settings, store, lang });
   await page.goto(url); await page.locator(site ? '#kort' : '#app .screen').waitFor().catch(() => { throw new Error('Siden startet ikke: ' + page.errors.join(' | ')); }); await page.evaluate(() => document.fonts.ready);
   page.sprak = lang; page.T = (k, ...v) => T(page.sprak, k, ...v);

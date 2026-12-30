@@ -1,5 +1,5 @@
-// Kjøres før forsiden tegnes. Språket velges først, og gjelder både siden og spillet.
+// Kjøres før siden tegnes. Språket velges først, hver gang siden åpnes. Valget gjelder både siden og spillet, til fanen lukkes.
 try {
-  const l = JSON.parse(localStorage.getItem('dekkord:1:lang'));
-  if (l === 'en') location.replace('en/' + location.hash); else if (l !== 'nb') document.documentElement.classList.add('velg');
-} catch { /* Sperret lagring: siden vises på norsk, med lenke til engelsk øverst. */ }
+  const root = document.documentElement, l = JSON.parse(sessionStorage.getItem('dekkord:1:lang'));
+  if (l !== 'nb' && l !== 'en') root.classList.add('velg'); else if (l === 'en' && root.lang === 'nb') location.replace('en/' + location.hash);
+} catch { /* Sperret lagring: siden vises med en gang, med lenke til det andre språket øverst. */ }

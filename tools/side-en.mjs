@@ -25,11 +25,11 @@ const SIDE = {
 };
 export function english(html) {
   const lost = [], tr = s => { const k = s.trim(); if (!/[A-Za-zÆØÅæøå]{2}/.test(k) || k === 'DEKKORD' || /^(iPhone|Android|Mr\. White|Imposter|nb_NO|en_US)$/.test(k)) return s; const v = Object.hasOwn(SIDE, k) ? SIDE[k] : Object.hasOwn(EN, k) ? EN[k] : null; if (v == null) { lost.push(k); return s; } return s.replace(k, () => v); };
-  let out = html.replace(/<!-- bare forsiden -->[^]*?<!-- \/bare forsiden -->\n*/, '').replace(/<script src="nettside\/forst.js"><\/script>\n/, '');
+  const [choose] = html.match(/<section id="sprak"[^]*?<\/section>/); let out = html.replace(choose, '\u0003'); // Språkvalget er likt på begge sidene.
   const svg = []; out = out.replace(/<svg[^]*?<\/svg>/g, m => `\u0001${svg.push(m) - 1}\u0002`);
   out = out.replace(/>([^<>]+)</g, (_, s) => `>${s.split(/(\u0001\d+\u0002)/).map(x => x[0] === '\u0001' ? x : tr(x)).join('')}<`)
     .replace(/(<meta (?:name="description"|property="og:(?:title|description)") content=")([^"]*)/g, (_, a, s) => a + tr(s)).replace(/ (alt|aria-label)="([^"]*)"/g, (_, a, s) => ` ${a}="${tr(s)}"`)
-    .replace(/\u0001(\d+)\u0002/g, (_, i) => svg[i]);
+    .replace(/\u0001(\d+)\u0002/g, (_, i) => svg[i]).replace('\u0003', () => choose);
   out = out.replace('<html lang="nb">', '<html lang="en">').replace('content="nb_NO"', 'content="en_US"').replace('locale:alternate" content="en_US"', 'locale:alternate" content="nb_NO"')
     .replace(/(og:url" content="[^"]*|rel="canonical" href="[^"]*)"/g, '$1en/"').replace('bilder/del.jpg', 'bilder/en/del.jpg')
     .replace(/ href="en\/" data-lang="en" lang="en" hreflang="en"/g, ' href="./" data-lang="nb" lang="nb" hreflang="nb"').replace(/nettside\/bilder\/(\w+\.webp)/g, 'nettside/bilder/en/$1')

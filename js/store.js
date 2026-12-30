@@ -15,20 +15,25 @@ export const STARTER_SETS = [
 const fresh = () => ({
   settings: { ...DEFAULT_SETTINGS }, seenHow: false,
   groups: [], sets: STARTER_SETS, draft: { groupId: null, name: 'Gjengen', players: [], rules: { ...DEFAULT_RULES } },
-  custom: [], edits: {}, used: {}, history: [], series: null, live: null, past: {}, net: null, myName: '', lang: null, // null: språket er ikke valgt ennå
+  custom: [], edits: {}, used: {}, history: [], series: null, live: null, past: {}, net: null, myName: '', lang: null, // null: språket er ikke valgt siden spillet ble åpnet
 });
 
 export let persistent = true;
 let storage = null;
 try { storage = globalThis.localStorage; storage.setItem(PREFIX + 'test', '1'); storage.removeItem(PREFIX + 'test'); } catch { storage = null; persistent = false; }
 
-try { storage?.removeItem(PREFIX + 'last'); } catch { /* Ble brukt før «past». */ }
+// Språket velges på nytt hver gang spillet eller nettsiden åpnes. Valget ligger derfor i økten, som nettleseren glemmer når fanen eller appen lukkes. Nettsiden bruker den samme.
+let session = null;
+try { session = globalThis.sessionStorage; session.getItem(PREFIX + 'lang'); } catch { session = null; }
+const place = k => k === 'lang' ? session : storage;
+
+try { for (const k of ['last', 'lang']) storage?.removeItem(PREFIX + k); } catch { /* Ble brukt av eldre versjoner. */ }
 
 export const db = fresh();
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 for (const k of Object.keys(db)) {
   try {
-    const raw = storage?.getItem(PREFIX + k);
+    const raw = place(k)?.getItem(PREFIX + k);
     if (raw == null) continue;
     const v = JSON.parse(raw);
     if (Array.isArray(db[k]) ? Array.isArray(v) : isObj(db[k]) ? isObj(v) : true) db[k] = isObj(db[k]) ? { ...db[k], ...v } : v;
@@ -46,11 +51,12 @@ export const subscribe = f => { subs.add(f); return () => subs.delete(f); };
 export const notify = () => subs.forEach(f => f());
 export function set(key, value) {
   db[key] = typeof value === 'function' ? value(db[key]) : value;
-  if (storage) {
+  const to = place(key);
+  if (to) {
     try {
-      if (db[key] == null) storage.removeItem(PREFIX + key);
-      else storage.setItem(PREFIX + key, JSON.stringify(key === 'live' ? { ...db.live, game: shelve(db.live.game, Date.now()), savedAt: Date.now() } : db[key]));
-    } catch { persistent = false; }
+      if (db[key] == null) to.removeItem(PREFIX + key);
+      else to.setItem(PREFIX + key, JSON.stringify(key === 'live' ? { ...db.live, game: shelve(db.live.game, Date.now()), savedAt: Date.now() } : db[key]));
+    } catch { if (key !== 'lang') persistent = false; }
   }
   notify();
 }
@@ -68,9 +74,12 @@ export function chooseLang(l) {
   const to = n => { const k = OURS.find(k => LANGS.some(([x]) => inLang(x, () => say(k)) === n)); return k ? inLang(l, () => say(k)) : n; };
   // Et utvalg som bare peker på ordpakker fra det andre språket, ville gitt et parti uten ord.
   const has = new Set([...builtin(l), ...db.custom.filter(p => (p.lang ?? 'nb') === l)].map(p => p.id));
-  const fix = o => ({ ...o, name: to(o.name), ...(o.rules && o.rules.packs !== 'alle' && !o.rules.packs.some(id => has.has(id)) ? { rules: { ...o.rules, packs: 'alle' } } : {}) });
-  setLang(l); set('draft', fix(db.draft)); set('groups', db.groups.map(fix)); set('sets', db.sets.map(fix)); set('lang', l);
+  const fix = o => { const name = to(o.name), lost = o.rules && o.rules.packs !== 'alle' && o.rules.packs.length > 0 && !o.rules.packs.some(id => has.has(id)); return name === o.name && !lost ? o : { ...o, name, ...(lost ? { rules: { ...o.rules, packs: 'alle' } } : {}) }; };
+  const put = (k, v) => { if (JSON.stringify(v) !== JSON.stringify(db[k])) set(k, v); };
+  setLang(l); put('draft', fix(db.draft)); put('groups', db.groups.map(fix)); put('sets', db.sets.map(fix)); set('lang', l);
 }
+if (db.lang) chooseLang(db.lang); // Valgt på nettsiden rett før. Da skal navn og ordpakker følge med hit også.
+export const askLang = () => { if (db.lang) set('lang', null); };
 
 /* ---------- vennegjenger ---------- */
 export const NAME_MAX = 24;

@@ -1,14 +1,13 @@
 // Språkvalget, prøvekortet øverst og installasjon. Resten av siden virker uten JavaScript.
 const root = document.documentElement, L = root.lang === 'en' ? 'en' : 'nb';
 /* ---------- språk ---------- */
-// Valget deles med spillet, så man velger bare én gang.
-const KEY = 'dekkord:1:lang', keep = l => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch { /* Sperret lagring: spillet spør selv. */ } }, chosen = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-if (L === 'en' && !chosen()) keep('en');
+// Valget gjelder til fanen lukkes, og deles med spillet. Neste gang siden åpnes, velges språket på nytt.
+const KEY = 'dekkord:1:lang', keep = l => { try { sessionStorage.setItem(KEY, JSON.stringify(l)); } catch { /* Sperret lagring: spillet spør selv. */ } }, chosen = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
 const rest = [...document.querySelectorAll('.skip, .hero, main, .app, footer')], lock = on => rest.forEach(e => { e.inert = on; });
 if (root.classList.contains('velg')) lock(true);
-for (const a of document.querySelectorAll('[data-lang]')) a.addEventListener('click', () => { keep(a.dataset.lang); if (a.tagName === 'BUTTON') { lock(false); root.classList.add('valgt'); setTimeout(() => root.classList.remove('velg', 'valgt'), 320); document.querySelector('h1').focus({ preventScroll: true }); } });
+for (const a of document.querySelectorAll('[data-lang]')) a.addEventListener('click', e => { keep(a.dataset.lang); if (a.dataset.lang === L) { e.preventDefault(); lock(false); root.classList.add('valgt'); setTimeout(() => root.classList.remove('velg', 'valgt'), 320); document.querySelector('h1').focus({ preventScroll: true }); } });
 for (const a of document.querySelectorAll('a[href$="spill.html"]')) a.addEventListener('click', () => keep(L)); // Spillet åpnes på samme språk som siden.
-addEventListener('pageshow', e => { if (e.persisted && L === 'nb' && chosen() === 'en') location.replace('en/'); });
+addEventListener('pageshow', e => { if (e.persisted && L === 'nb' && chosen() === 'en') location.replace('en/'); else if (e.persisted && chosen() === L) { lock(false); root.classList.remove('velg'); } });
 const TEXT = { nb: { you: 'Du er ', none: 'Du har ikke fått noe ord.', word: 'Ditt ord ', let: 'Slipp for å skjule det', hold: 'Hold på kortet for å se det', more: 'Hold litt lenger', card: n => 'Kortet til ' + n }, en: { you: 'You are ', none: 'You didn’t get a word.', word: 'Your word ', let: 'Let go to hide it', hold: 'Hold the card to look at it', more: 'Hold a little longer', card: n => n + '’s card' } }[L];
 const $ = id => document.getElementById(id), card = $('kort'), deck = card.parentElement, front = $('forside');
 

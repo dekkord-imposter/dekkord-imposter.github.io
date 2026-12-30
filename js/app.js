@@ -7,7 +7,7 @@ import { WordsHome, Pack } from './ui/words.js';
 import { History } from './ui/history.js';
 import { applySettings, Language, Settings } from './ui/settings.js';
 import { Online, probe } from './ui/online.js';
-import { persistent } from './store.js';
+import { askLang, db as saved, persistent } from './store.js';
 import { t } from './core/lang.js';
 import { startInstall } from './install.js';
 
@@ -20,8 +20,10 @@ function App() {
     if (!db.lang) return; // Beskjeder og rom venter til språket er valgt.
     const code = () => /^#rom-([a-z0-9]{4,6})$/i.exec(location.hash)?.[1].toUpperCase();
     const invited = () => probe().then(ok => { setOnline(ok); const c = code(); if (ok && (c || db.net)) { if (!db.net || nav.top.name !== 'nett') nav.go('nett', { code: c }); } else if (c) toast(t`Får ikke kontakt med spillserveren. Åpne lenken på nytt om litt.`); });
-    invited(); addEventListener('hashchange', () => { if (code()) invited(); }); // Lenken til et rom kan åpnes mens spillet alt er fremme.
+    const changed = () => { if (code()) invited(); }; // Lenken til et rom kan åpnes mens spillet alt er fremme.
+    invited(); addEventListener('hashchange', changed);
     if (!persistent) toast(t`Lagring er sperret her. Partiet lever til du lukker siden.`);
+    return () => removeEventListener('hashchange', changed);
   }, [!db.lang]);
   if (!nav.stack.some(r => r.name === 'nett')) party.online = null;
   if (!db.lang) return html`<${Language} />`; // Lenker til et rom venter også på språket.
@@ -34,5 +36,8 @@ const vv = globalThis.visualViewport;
 const fit = () => { if (vv && Math.abs(vv.scale - 1) < 0.02) { document.documentElement.style.setProperty('--h', `${Math.round(vv.height)}px`); scrollTo(0, 0); } };
 vv?.addEventListener('resize', fit); fit();
 addEventListener('focusin', e => { if (e.target.matches('input,textarea')) setTimeout(() => e.target.scrollIntoView({ block: 'nearest' }), 250); });
+// En app blir ofte liggende åpen i bakgrunnen når man går ut av den. Går man ut fra forsiden, velges språket på nytt. Et parti eller et rom blir aldri avbrutt.
+const asApp = () => !!globalThis.DekkordApp || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+document.addEventListener('visibilitychange', () => { if (document.hidden && asApp() && nav.stack.length === 1 && nav.top.name === 'hjem' && !saved.net) askLang(); });
 startNav(); startInstall(); applySettings();
 render(html`<${App} />`, document.getElementById('app'));

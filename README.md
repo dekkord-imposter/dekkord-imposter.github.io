@@ -53,7 +53,7 @@ Du kan også kjøre `server/server.js` selv på en maskin med offentlig `https`-
 
 ## Norsk og engelsk
 
-Første gang velger spilleren språk. Valget lagres på enheten (`dekkord:1:lang`), deles av nettsiden og spillet, og kan byttes i innstillingene.
+Språket velges hver gang nettsiden eller spillet åpnes. Valget ligger i `sessionStorage` (`dekkord:1:lang`), så det deles av nettsiden og spillet og glemmes når fanen eller appen lukkes. Det kan også byttes i innstillingene. En app som bare legges i bakgrunnen, spør på nytt når den ble forlatt fra forsiden, men aldri midt i et parti.
 
 - Teksten i koden er norsk og skrives som t`…`. `js/core/en.js` har den engelske teksten til hver av dem. Mangler en tekst, feiler `npm test`.
 - `js/core/wordbank.js` og `js/core/wordbank.en.js` har ordene. De engelske parene er egne par, ikke oversettelser.
