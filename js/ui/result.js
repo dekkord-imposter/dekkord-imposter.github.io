@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef, Button, IconButton, Sheet, Screen, cx, nav, toast, durationText, genitive, joinNames, buzz, sound } from './lib.js';
-import { Icon, Avatar, CardBack, Mark, Star, RoleIcon } from './art.js';
+import { Icon, Avatar, Burst, CardBack, Mark, Star, RoleIcon } from './art.js';
 import { RoleChip } from './setup.js';
 import { HintList, wordSize } from './play.js';
 import { db, set } from '../store.js';
@@ -34,8 +34,8 @@ export function Result({ id, rec, actions, fresh, net }) {
   const done = series && seriesDone(series), bounty = r.bounty.map(b => who(r, b));
   const again = () => { const p = startLocal(); if (p) nav.root('oppsett', { start: p.empty }); };
   return html`<div class="screen play"><header class="top"><span class="mono">${t`Resultat`}</span><div class="right"><span class="mono">${series ? t`Parti ${series.games.length} av ${series.length}` : net?.series ? t`Parti ${net.series.played} av ${net.series.length}` : t`Runde ${r.rounds}`}</span><${IconButton} n="x" label=${net ? t`Forlat rommet` : t`Til forsiden`} cls="edge" onClick=${net ? net.leave : () => nav.root('hjem')} /></div></header>
-    <main class="scroll"><div class="mid">
-      <h1 class="big" style="position:relative">${h}</h1><p>${why}</p>
+    <main class="scroll"><div class=${cx('mid', fresh && 'fersk')}>
+      <h1 class="big" style="position:relative">${fresh && html`<${Burst} />`}<span>${h}</span></h1><p>${why}</p>
       ${r.each ? html`<div class="table">${r.players.map(p => html`<div class="tline" key=${p.id}><${Avatar} p=${p} size="34" /><b>${p.name}</b><span style="font-family:var(--word);font-weight:700;color:var(--r-imposter);text-align:right;overflow-wrap:anywhere">${r.each[p.id]}</span></div>`)}</div>` : html`<${Words} r=${r} still=${!fresh} />`}
       ${good && html`<div><span class="mono">${t`${genitive(who(r, good.pid).name)} svar`}</span><br /><span class="guess" style="color:var(--r-sivil)">${good.text}<${Icon} n="check" size="22" /></span></div>`}
       ${bounty.length > 0 && html`<p><b>${joinNames(bounty.map(p => p.name))}</b> ${t`fikk dusøren og vinner også.`}</p>`}
@@ -94,7 +94,7 @@ export function Champion() {
   const players = last.players, best = champions(s, players), rows = standings(s, players);
   return html`<${Screen} title=${t`Serien er ferdig`} cls="play" back=${false} right=${html`<${IconButton} n="x" label=${t`Til forsiden`} cls="edge" onClick=${() => nav.root('hjem')} />`}
     foot=${html`<${Button} arrow onClick=${() => { const p = startLocal(); if (p) nav.root('oppsett', { start: p.empty }); }}>${t`Spill en ny serie`}<//><${Button} kind="quiet" onClick=${() => nav.root('oppsett')}>${t`Endre oppsett`}<//>`}>
-    <div class="mid reveal"><div class="crowd">${best.map(p => html`<${Avatar} p=${p} size=${best.length > 2 ? 76 : 112} key=${p.id} />`)}</div>
+    <div class="mid reveal fersk"><div class="crowd" style="position:relative">${best.length > 0 && html`<${Burst} />`}${best.map(p => html`<${Avatar} p=${p} size=${best.length > 2 ? 76 : 112} key=${p.id} />`)}</div>
       <h1 class="big">${best.length > 1 ? t`Delt seier` : best.length ? t`${best[0].name} vant serien` : t`Ingen fikk poeng`}</h1>
       <p class="sub">${best.length > 1 ? t`${joinNames(best.map(p => p.name))} fikk like mange poeng.` : t`${g?.name ?? t`Dere`} spilte ${s.length} partier.`}</p>
       <${Table} rows=${rows} /></div><//>`;

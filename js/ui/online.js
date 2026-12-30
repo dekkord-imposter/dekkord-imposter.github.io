@@ -1,5 +1,5 @@
 // Spill på nett. Hver spiller bruker sin egen mobil, og serveren styrer partiet.
-import { html, plain, useState, useEffect, useRef, Button, IconButton, Screen, Sheet, Toggle, Choice, cx, nav, toast, ask, joinNames, useNow, useWakeLock, useBack, sound, buzz } from './lib.js';
+import { html, plain, useState, useEffect, useRef, Button, IconButton, Screen, Sheet, Toggle, Choice, cx, nav, toast, ask, joinNames, useNow, useWakeLock, useBack, useGlide, sound, buzz } from './lib.js';
 import { Icon, Avatar, CardBack } from './art.js';
 import { Ballot, Bars, CardFace, Crowd, GuessForm, HintList, OutView, Ring, SecretCard, Stage, starterFor, TallyView, Timer, VoteClock, WrongView } from './play.js';
 import { party, RuleRows, RuleSummary, RuleSets, levelText } from './setup.js';
@@ -50,7 +50,7 @@ const startPack = (rules, extra = {}) => ({ custom: packsFor(rules), edits: db.e
 
 function Lobby({ v, out }) {
   const { host, ready } = v.me, r = host ? db.draft.rules : v.rules, m = modeById(r.mode), here = v.members.filter(x => x.on), wait = here.filter(x => !x.ready), problem = host ? startProblem(r, here.length)?.why : setupProblem(r, here.length);
-  const [share, setShare] = useState(false), [sheet, setSheet] = useState(null), rules = JSON.stringify(db.draft.rules), sent = useRef(null);
+  const [share, setShare] = useState(false), [sheet, setSheet] = useState(null), rules = JSON.stringify(db.draft.rules), sent = useRef(null), box = useRef(); useGlide(box);
   useBack(out);
   useEffect(() => { if (host && sent.current !== rules) { sent.current = rules; if (rules !== JSON.stringify(v.rules)) doit('regler', { rules: db.draft.rules, written: v.written }); } }, [host, rules]);
   const start = async mix => { const x = await send('start', startPack(db.draft.rules, { mix })); if (x.error === 'brukt') setSheet('tomt'); else if (x.error) toast(x.message); };
@@ -62,7 +62,7 @@ function Lobby({ v, out }) {
     <p class="note" style="text-align:center;margin-bottom:8px">${t`Romkode`}</p><div class="code" aria-label=${t`Romkode ${[...v.code].join(' ')}`}>${[...v.code].map(c => html`<span aria-hidden="true">${c}</span>`)}</div>
     ${v.locked ? html`<p class="note" style="text-align:center;margin-top:12px">${t`Rommet er låst. Ingen flere kan bli med.`}</p>` : html`<div class="pair" style="margin-top:10px"><${Button} kind="text" icon="share" onClick=${copy}>${t`Del lenken`}<//><${Button} kind="text" icon="qr" onClick=${() => setShare(true)}>${t`Vis QR-kode`}<//></div>`}
     <h2 class="sec">${here.length} ${here.length === 1 ? t`spiller` : t`spillere`}</h2>
-    <div class="picks">${v.members.map(p => html`<div class="pl" key=${p.id} style="padding-left:14px"><${Avatar} p=${p} size="42" /><b style="flex:1;min-width:0;padding:10px 0;color:var(--head)">${p.name}${p.id === v.me.id ? t` (deg)` : ''}<small class="note" style="display:block;font-weight:400;margin-top:2px">${!p.on ? html`<${Away} left=${p.left} at=${net.at} />` : p.id === v.host ? t`Vert` : p.ready ? t`Klar` : t`Ikke klar ennå`}</small></b><i class=${cx('dot', p.on && 'on')} style="margin-right:14px" />${host && p.id !== v.me.id && !busy && html`<${IconButton} n="x" label=${t`Fjern ${p.name}`} onClick=${async () => { if (await ask({ title: t`Fjerne ${p.name}?`, yes: t`Fjern`, danger: true })) doit('fjern', { pid: p.id }); }} />`}</div>`)}</div>
+    <div class="picks" ref=${box}>${v.members.map(p => html`<div class="pl" key=${p.id} style="padding-left:14px"><${Avatar} p=${p} size="42" /><b style="flex:1;min-width:0;padding:10px 0;color:var(--head)">${p.name}${p.id === v.me.id ? t` (deg)` : ''}<small class="note" style="display:block;font-weight:400;margin-top:2px">${!p.on ? html`<${Away} left=${p.left} at=${net.at} />` : p.id === v.host ? t`Vert` : p.ready ? t`Klar` : t`Ikke klar ennå`}</small></b><i class=${cx('dot', p.on && 'on')} style="margin-right:14px" />${host && p.id !== v.me.id && !busy && html`<${IconButton} n="x" label=${t`Fjern ${p.name}`} onClick=${async () => { if (await ask({ title: t`Fjerne ${p.name}?`, yes: t`Fjern`, danger: true })) doit('fjern', { pid: p.id }); }} />`}</div>`)}</div>
     <h2 class="sec">${t`Spillvalg`}</h2>
     ${(v.sprak ?? 'nb') !== lang() && html`<div class="warn" style="margin-bottom:12px"><${Icon} n="edit" /><span>${v.sprak === 'en' ? t`Ordene er på engelsk. Verten bestemmer språket på ordene.` : t`Ordene er på norsk. Verten bestemmer språket på ordene.`}</span></div>`}
     ${host && !busy ? html`<${RuleRows} /><${RuleSummary} n=${count} />

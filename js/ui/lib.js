@@ -2,6 +2,8 @@
 import { html, render, h, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
 import { db, subscribe } from '../store.js';
 import { lang, t } from '../core/lang.js';
+import { spread, still, turn, useGlide, useLeave, wave } from './motion.js';
+export { spread, still, turn, useGlide, wave };
 export { html, render, h, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback };
 
 export const useStore = () => { const [, f] = useState(0); useEffect(() => subscribe(() => f(n => n + 1)), []); return db; };
@@ -17,11 +19,11 @@ export const nav = {
   onBack: [], // øverste ark eller spillskjerm kan fange tilbake
   get top() { return this.stack.at(-1); },
   emit() { lockTaps(); listeners.forEach(f => f()); },
-  go(name, params = {}) { this.stack.push({ name, params }); push(); this.emit(); },
-  swap(name, params = {}) { this.stack[this.stack.length - 1] = { name, params }; this.emit(); },
+  go(name, params = {}) { this.stack.push({ name, params }); push(); turn('frem'); this.emit(); },
+  swap(name, params = {}) { this.stack[this.stack.length - 1] = { name, params }; turn('frem'); this.emit(); },
   // Hopper til en skjerm med forsiden under. Private skjermer kan aldri nås igjen med tilbake.
-  root(name, params = {}) { this.stack = name === 'hjem' ? [{ name, params }] : [{ name: 'hjem', params: {} }, { name, params }]; push(); this.emit(); },
-  back() { if (this.stack.length > 1) { this.stack.pop(); this.emit(); } },
+  root(name, params = {}) { this.stack = name === 'hjem' ? [{ name, params }] : [{ name: 'hjem', params: {} }, { name, params }]; push(); turn(name === 'hjem' ? 'bak' : 'frem'); this.emit(); },
+  back() { if (this.stack.length > 1) { this.stack.pop(); turn('bak'); this.emit(); } },
 };
 function push() { try { history.pushState({ d: 1 }, ''); } catch { /* Noen rammer tillater ikke historikk. */ } }
 export function startNav() {
@@ -105,12 +107,16 @@ export function useWakeLock(on) {
 let toastSet, askSet;
 export const toast = (text, action) => toastSet?.({ text, action, id: Math.random() });
 export const ask = opts => new Promise(done => askSet?.({ ...opts, done }));
+function Toast({ text, action, close }) {
+  const ref = useRef(); useLeave(ref, 'toasts');
+  return html`<div class="toast" ref=${ref}><span>${text}</span>${action && html`<button onClick=${() => { action.do(); close(); }}>${action.name}</button>`}</div>`;
+}
 export function Overlays() {
   const [ord, setT] = useState(null), [a, setA] = useState(null);
   toastSet = setT; askSet = setA;
   useEffect(() => { if (!ord) return; const id = setTimeout(() => setT(null), ord.action ? 6000 : 3200); return () => clearTimeout(id); }, [ord]);
   const answer = v => { a.done(v); setA(null); lockTaps(); };
-  return html`<div class="toasts" role="status" aria-live="polite">${ord && html`<div class="toast" key=${ord.id}><span>${ord.text}</span>${ord.action && html`<button onClick=${() => { ord.action.do(); setT(null); }}>${ord.action.name}</button>`}</div>`}</div>
+  return html`<div class="toasts" role="status" aria-live="polite">${ord && html`<${Toast} key=${ord.id} ...${ord} close=${() => setT(null)} />`}</div>
     ${a && html`<${Sheet} title=${a.title} onClose=${() => answer(false)} small>
       ${a.text && html`<p>${a.text}</p>`}
       <div class="stack gap">
@@ -141,8 +147,8 @@ export function Screen({ title, left, right, back = true, foot, children, cls, o
 
 // Ark fra bunnen. Fokus holdes inne, Escape og tilbake lukker.
 export function Sheet({ title, onClose, children, foot, small }) {
-  const ref = useRef();
-  useBack(onClose);
+  const ref = useRef(), shade = useRef();
+  useBack(onClose); useLeave(shade);
   useEffect(() => {
     const before = document.activeElement; ref.current.focus({ preventScroll: true });
     return () => before?.focus?.({ preventScroll: true });
@@ -154,7 +160,7 @@ export function Sheet({ title, onClose, children, foot, small }) {
     if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === ref.current)) { e.preventDefault(); f.at(-1).focus(); }
     else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); }
   };
-  return html`<div class="shade" onClick=${e => e.target === e.currentTarget && onClose()}>
+  return html`<div class="shade" ref=${shade} onClick=${e => e.target === e.currentTarget && onClose()}>
     <section class=${cx('sheet', small && 'small')} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${ref} onKeyDown=${keys}>
       <header><h2>${title}</h2><${IconButton} n="x" label=${t`Lukk`} cls="edge" onClick=${onClose} /></header>
       <div class="body">${children}</div>${foot && html`<footer>${foot}</footer>`}
@@ -164,9 +170,9 @@ export const Row = ({ label, value, onClick, sub }) => html`<button type="button
 export const Toggle = ({ label, sub, on, onChange, disabled }) => html`<button type="button" role="switch" aria-checked=${on ? 'true' : 'false'} class="row toggle" disabled=${disabled} onClick=${() => { buzz(8); onChange(!on); }}><span class="lab">${label}${sub && html`<small>${sub}</small>`}</span><i class="switch"><i /></i></button>`;
 export const Choice = ({ label, sub, quiet, value, options, onChange }) => html`<div class="choice">${!quiet && html`<div class="lab">${label}${sub && html`<small>${sub}</small>`}</div>`}
   <div class="chips" role="radiogroup" aria-label=${label}>${options.map(([v, t]) => html`<button type="button" role="radio" aria-checked=${v === value ? 'true' : 'false'} class=${cx('chip', v === value && 'on')} onClick=${() => { buzz(8); onChange(v); }}>${t}</button>`)}</div></div>`;
-export const Stepper = ({ label, sub, value, min = 0, max = 9, onChange }) => html`<div class="row stepper"><span class="lab">${label}${sub && html`<small>${sub}</small>`}</span>
-  <span class="step"><${IconButton} n="minus" label=${t`Færre: ${label}`} disabled=${value <= min} onClick=${() => { buzz(8); onChange(value - 1); }} /><b aria-live="polite">${value}</b><${IconButton} n="plus" label=${t`Flere: ${label}`} disabled=${value >= max} onClick=${() => { buzz(8); onChange(value + 1); }} /></span></div>`;
-export const Tabs = ({ value, options, onChange, label }) => html`<div class="tabs" role="tablist" aria-label=${label}>${options.map(([v, t]) => html`<button type="button" role="tab" aria-selected=${v === value ? 'true' : 'false'} class=${v === value ? 'on' : ''} onClick=${() => onChange(v)}>${t}</button>`)}</div>`;
+export const Stepper = ({ label, sub, value, min = 0, max = 9, onChange }) => { const was = useRef(value), dir = useRef(''); if (value !== was.current) { dir.current = value > was.current ? 'opp' : 'ned'; was.current = value; } return html`<div class="row stepper"><span class="lab">${label}${sub && html`<small>${sub}</small>`}</span>
+  <span class="step"><${IconButton} n="minus" label=${t`Færre: ${label}`} disabled=${value <= min} onClick=${() => { buzz(8); onChange(value - 1); }} /><b aria-live="polite"><span key=${value} class=${dir.current}>${value}</span></b><${IconButton} n="plus" label=${t`Flere: ${label}`} disabled=${value >= max} onClick=${() => { buzz(8); onChange(value + 1); }} /></span></div>`; };
+export const Tabs = ({ value, options, onChange, label }) => html`<div class="tabs" role="tablist" aria-label=${label} style=${{ '--n': options.length, '--i': options.findIndex(o => o[0] === value) }}><i class="thumb" aria-hidden="true" />${options.map(([v, t]) => html`<button type="button" role="tab" aria-selected=${v === value ? 'true' : 'false'} class=${v === value ? 'on' : ''} onClick=${() => { if (v !== value) buzz(6); onChange(v); }}>${t}</button>`)}</div>`;
 export const Empty = ({ title, text, children }) => html`<div class="empty"><h2>${title}</h2><p>${text}</p>${children}</div>`;
 export const joinNames = list => new Intl.ListFormat(lang(), { type: 'conjunction' }).format(list);
 export const clockText = ms => { const s = Math.ceil(ms / 1000); return s > 60 ? `${Math.floor(s / 60)}${lang() === 'nb' ? '.' : ':'}${String(s % 60).padStart(2, '0')}` : String(s); };

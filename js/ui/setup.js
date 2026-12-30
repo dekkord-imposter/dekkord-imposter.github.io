@@ -1,4 +1,4 @@
-import { html, useState, useRef, useEffect, Button, IconButton, Screen, Sheet, Row, Toggle, Choice, Stepper, Tabs, cx, nav, toast, ask, buzz, joinNames, useBack, useWide } from './lib.js';
+import { html, useState, useRef, useEffect, Button, IconButton, Screen, Sheet, Row, Toggle, Choice, Stepper, Tabs, cx, nav, toast, ask, buzz, joinNames, useBack, useGlide, useWide, wave } from './lib.js';
 import { Icon, Avatar, COLORS, COLOR_NAMES, SYMBOLS, RoleIcon } from './art.js';
 import { db, set, patch, setRules, NAME_MAX, freeLook, saveGroup } from '../store.js';
 import { DISCUSS_TIMES, HINT_TIMES, MODES, ROLES, SERIES, SPECIAL, VOTE_TIMES, countsProblem, countsText, rosterText, eitherBad, civCount, isBlind, modeById, resolveCounts, ruleParts, rulesSummary, secText, setupProblem, DEFAULT_RULES } from '../core/rules.js';
@@ -26,11 +26,12 @@ export function addNames(text) {
 }
 
 export function PlayersList() {
-  const { players } = db.draft, [edit, setEdit] = useState(null), [drag, setDrag] = useState(null), box = useRef();
+  const { players } = db.draft, [edit, setEdit] = useState(null), [drag, setDrag] = useState(null), box = useRef(); useGlide(box);
   const move = (id, to) => { const list = [...players], from = list.findIndex(p => p.id === id); if (to < 0 || to >= list.length || to === from) return; const [p] = list.splice(from, 1); list.splice(to, 0, p); patch('draft', { players: list }); buzz(6); };
   const onMove = e => {
     if (!drag) return;
-    const rows = [...box.current.children]; let to = rows.findIndex(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    // Plassen i listen teller, ikke hvor raden er mens den glir.
+    const rows = [...box.current.children], top = box.current.getBoundingClientRect().top; let to = rows.findIndex(r => e.clientY < top + r.offsetTop + r.offsetHeight / 2);
     if (to < 0) to = rows.length - 1; else if (to > players.findIndex(p => p.id === drag)) to--;
     move(drag, to);
   };
@@ -172,13 +173,13 @@ export function RuleSets({ onClose }) {
 export const RoleChip = ({ role, n }) => html`<span class="rolechip" style=${{ '--rc': `var(--r-${role})` }}><${RoleIcon} role=${role} />${n != null ? `${n} ` : ''}${n == null || n === 1 || role === 'mrwhite' ? ROLES[role].name : ROLES[role].plural}</span>`;
 
 export function Modes({ tab: t0 }) {
-  const r = db.draft.rules, n = count(), cur = modeById(r.mode), [tab, setTab] = useState(t0 ?? cur.tab);
+  const r = db.draft.rules, n = count(), cur = modeById(r.mode), [tab, setTab] = useState(t0 ?? cur.tab), box = useRef(); useGlide(box);
   const shown = n >= 3 ? n : 6; // Uten nok spillere vises et eksempel.
   const pick = m => { if (m.id !== r.mode) setRules({ mode: m.id, counts: null, blind: null }); buzz(8); };
   return html`<${Screen} title=${t`Modus`} foot=${html`<${Button} onClick=${() => { if (nav.stack.length > 1) nav.back(); }}>${t`Bruk ${cur.name}`}<//>`}>
     <div class="panel"><${Toggle} label=${t`Lynrunde`} sub=${r.simple && party.online == null ? t`Virker når mobilen styrer turen. Dere har valgt enkel runde.` : t`Fem sekunder per hint. Kan brukes sammen med alle modusene.`} disabled=${r.simple && party.online == null} on=${r.lightning && !(r.simple && party.online == null)} onChange=${v => setRules({ lightning: v })} /></div>
     <div style="height:14px" /><${Tabs} label=${t`Type modus`} value=${tab} onChange=${setTab} options=${[['vanlig', t`Klassikere`], ['spesial', t`Spesial`]]} />
-    <div class="modes" role="radiogroup" aria-label=${t`Modus`}>${MODES.filter(m => m.tab === tab).map(m => {
+    <div class="modes" role="radiogroup" aria-label=${t`Modus`} key=${tab} ref=${box}>${MODES.filter(m => m.tab === tab).map(m => {
       const on = m.id === r.mode, size = Math.max(shown, m.min), c = m.joke ? null : on ? resolveCounts(r, size) : resolveCounts({ ...r, mode: m.id, counts: null }, size), few = n > 0 && n < m.min, either = eitherBad(on ? r : { mode: m.id }, size);
       return html`<div class=${cx('mode', on && 'on')} key=${m.id}>
         <button type="button" role="radio" aria-checked=${on ? 'true' : 'false'} onClick=${() => pick(m)}><h3>${m.name}<span class="tick"><${Icon} n="check" size="15" /></span></h3><p>${on ? m.how : m.line}</p>
@@ -198,7 +199,7 @@ function CountEditor({ m, n, real }) {
 
 /* ---------- ordpakker ---------- */
 export function Packs({ level }) {
-  const r = db.draft.rules, [q, setQ] = useState(''), cat = catalog(), n = Math.max(3, count()), w = wordStatus(r, n), used = new Set(usedWords());
+  const r = db.draft.rules, [q, setQ] = useState(''), cat = catalog(), n = Math.max(3, count()), w = wordStatus(r, n), used = new Set(usedWords()), box = useRef();
   const on = new Set(r.packs === 'alle' ? cat.map(p => p.id) : r.packs);
   const put = s => { const ids = cat.map(p => p.id).filter(id => s.has(id)); setRules({ packs: ids.length === cat.length ? 'alle' : ids }); };
   const flip = id => { on.has(id) ? on.delete(id) : on.add(id); put(on); buzz(8); };
@@ -211,9 +212,9 @@ export function Packs({ level }) {
     <p class="note" style="margin-top:8px">${t`Jo vanskeligere nivå, jo mer ligner de to ordene på hverandre.`}</p>
     <h2 class="sec">${t`Kategorier`}</h2>
     <input id="pakkesok" class="field" type="search" placeholder=${t`Søk i kategorier`} aria-label=${t`Søk i kategorier`} value=${q} onInput=${e => setQ(e.target.value)} />
-    <div class="pair" style="margin:8px 0"><${Button} kind="text" onClick=${() => { list.forEach(p => on.add(p.id)); put(on); }}>${q ? t`Velg treffene` : t`Velg alle`}<//><${Button} kind="text" onClick=${() => { list.forEach(p => on.delete(p.id)); put(on); }}>${q ? t`Fjern treffene` : t`Fjern alle`}<//></div>
-    <div class="picks">${list.map(p => { const s = size(p), fresh = s.filter(i => !used.has(i.id)).length, o = on.has(p.id);
-      return html`<button type="button" class="pick" role="checkbox" aria-checked=${o ? 'true' : 'false'} key=${p.id} onClick=${() => flip(p.id)}><b>${p.name}<small>${!s.length ? (p.type === 'enkel' && w.needPair ? t`Bare for Mr. White uten Imposter` : t`Ingen på dette nivået`) : `${s.length} ${p.type === 'par' ? t`par` : t`ord`}${fresh < s.length ? t`, ${fresh} nye` : ''}`}</small></b><span class="tick"><${Icon} n="check" size="15" /></span></button>`; })}
+    <div class="pair" style="margin:8px 0"><${Button} kind="text" onClick=${() => { wave(box.current); list.forEach(p => on.add(p.id)); put(on); }}>${q ? t`Velg treffene` : t`Velg alle`}<//><${Button} kind="text" onClick=${() => { wave(box.current); list.forEach(p => on.delete(p.id)); put(on); }}>${q ? t`Fjern treffene` : t`Fjern alle`}<//></div>
+    <div class="picks" ref=${box}>${list.map((p, i) => { const s = size(p), fresh = s.filter(i => !used.has(i.id)).length, o = on.has(p.id);
+      return html`<button type="button" class="pick" role="checkbox" aria-checked=${o ? 'true' : 'false'} key=${p.id} style=${{ '--i': Math.min(i, 14) }} onClick=${() => flip(p.id)}><b>${p.name}<small>${!s.length ? (p.type === 'enkel' && w.needPair ? t`Bare for Mr. White uten Imposter` : t`Ingen på dette nivået`) : `${s.length} ${p.type === 'par' ? t`par` : t`ord`}${fresh < s.length ? t`, ${fresh} nye` : ''}`}</small></b><span class="tick"><${Icon} n="check" size="15" /></span></button>`; })}
       ${!list.length && html`<p style="text-align:center;padding:20px 0">${t`Ingen kategorier passer med «${q}».`}</p>`}</div>
     <${Button} kind="text" cls="gapt" onClick=${() => nav.go('ord')}>${t`Lag egne ordpar`}<//>
   <//>`;

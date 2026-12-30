@@ -5,12 +5,16 @@ import { html } from './lib.js';
 export const Mark = ({ size = 48, color = 'var(--accent)', eyes = 'var(--bg)', tilt = -9, cls = '' }) => html`
   <svg class=${'mark ' + cls} width=${size} height=${size * 0.42} viewBox="0 0 74 31" aria-hidden="true">
     <g transform=${`rotate(${tilt} 37 15.5)`}><rect x="1" y="5" width="72" height="21" rx="10.5" style=${{ fill: color }} />
-      <rect x="18" y="12.4" width="14.5" height="6.4" rx="2.8" transform="rotate(14 25 15.6)" style=${{ fill: eyes }} />
-      <rect x="41" y="12.4" width="14.5" height="6.4" rx="2.8" transform="rotate(-15 48 15.6)" style=${{ fill: eyes }} /></g>
+      <g class="oye"><rect x="18" y="12.4" width="14.5" height="6.4" rx="2.8" transform="rotate(14 25 15.6)" style=${{ fill: eyes }} /></g>
+      <g class="oye"><rect x="41" y="12.4" width="14.5" height="6.4" rx="2.8" transform="rotate(-15 48 15.6)" style=${{ fill: eyes }} /></g></g>
   </svg>`;
 
 const STAR = 'M0-10 1.9-1.9 10 0 1.9 1.9 0 10-1.9 1.9-10 0-1.9-1.9Z';
 export const Star = ({ x, y, s = 1, color = 'var(--accent)', cls = '' }) => html`<svg class=${'star ' + cls} style=${{ left: x, top: y, width: 20 * s + 'px', height: 20 * s + 'px' }} viewBox="-10 -10 20 20" aria-hidden="true"><path d=${STAR} style=${{ fill: color }} /></svg>`;
+
+// Stjerner som spretter ut bak vinneren, én gang.
+const SKY = [[-150, -44, 1.5, 40], [-112, -104, .8, -30], [-60, -140, 1.2, 60], [-4, -164, .7, -50], [56, -136, 1.4, 30], [112, -98, .85, -60], [152, -36, 1.45, 50], [138, 40, .7, -40], [-140, 42, .75, 30], [84, -50, .6, 80], [-86, -40, .65, -80]];
+export const Burst = () => html`<span class="burst" aria-hidden="true">${SKY.map(([x, y, s, r], i) => html`<i style=${{ '--x': x + 'px', '--y': y + 'px', '--s': s, '--r': r + 'deg', '--d': (i * 37 % 110) + 'ms' }}><svg viewBox="-10 -10 20 20"><path d=${STAR} style=${{ fill: ['var(--accent)', 'var(--head)', 'var(--r-sivil)'][i % 3] }} /></svg></i>`)}</span>`;
 
 let uid = 0;
 // tone: a = lavendel (fremst), b = lilla, c = mørk
@@ -30,8 +34,8 @@ export function CardBack({ tone = 'a', cls = '' }) {
     </g>
     <rect width="119" height="158" rx="15" fill="none" stroke-width=".9" style=${{ stroke: line }} />
     <g transform="translate(59.5 79) rotate(-9)"><rect x="-35.5" y="-10.5" width="71" height="21" rx="10.5" style=${{ fill: 'var(--k-ink)' }} />
-      <rect x="-19" y="-3.2" width="14.3" height="6.4" rx="2.9" transform="rotate(13 -12 0)" style=${{ fill: 'var(--k-eye)' }} />
-      <rect x="4.5" y="-3.2" width="14.3" height="6.4" rx="2.9" transform="rotate(-16 11.6 0)" style=${{ fill: 'var(--k-eye)' }} /></g>
+      <g class="oye"><rect x="-19" y="-3.2" width="14.3" height="6.4" rx="2.9" transform="rotate(13 -12 0)" style=${{ fill: 'var(--k-eye)' }} /></g>
+      <g class="oye"><rect x="4.5" y="-3.2" width="14.3" height="6.4" rx="2.9" transform="rotate(-16 11.6 0)" style=${{ fill: 'var(--k-eye)' }} /></g></g>
     <path d=${STAR} transform="translate(16.5 20) scale(.55)" style=${{ fill: 'var(--k-ink)' }} />
     <path d=${STAR} transform="translate(102 139) scale(.55)" style=${{ fill: 'var(--k-ink)' }} />
   </svg>`;
@@ -67,7 +71,7 @@ const I = {
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.500 2', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l5 5', share: 'M12 15V3M7.500 7.500 12 3l4.500 4.500M5 12v8h14v-8', lock: 'M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3', quote: 'M5 17c3-1.500 4-4 4-9H4.500v5H8M15 17c3-1.500 4-4 4-9h-4.500v5H18',
   gem: 'M7 4.500h10l4.500 5.500L12 20 2.500 10ZM2.500 10h19M9 10l3 10 3-10M9 10l1.500-5.500M15 10l-1.500-5.500', wifi: 'M3 9.500a13 13 0 0 1 18 0M6 13a8.500 8.500 0 0 1 12 0M9 16.500a4.500 4.500 0 0 1 6 0M12 19.800h.01', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', warn: 'M12 4 2.500 20h19ZM12 10v4.500M12 17.500h.01', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5.500M12 7.800h.01', copy: 'M9 9h11v11H9ZM5 15H4V4h11v1', bolt: 'M13 3 5 13.500h6L10 21l8-10.500h-6Z', undo: 'M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-4', save: 'M5 4h11l3 3v13H5ZM8.500 4v5h6V4M8.500 20v-6h7v6',
 };
-export const Icon = ({ n, size = 22, fill }) => html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill=${fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width=${n === 'more' || n === 'grip' ? 3 : 2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${I[n]} /></svg>`;
+export const Icon = ({ n, size = 22, fill }) => html`<svg class=${'icon i-' + n} width=${size} height=${size} viewBox="0 0 24 24" fill=${fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width=${n === 'more' || n === 'grip' ? 3 : 2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${I[n]} /></svg>`;
 
 const ROLE_ICONS = { sivil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c0-4.500 3.500-6.500 7.500-6.500s7.500 2 7.500 6.500Z', mrwhite: 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', agent: 'M12 3a4 4 0 0 0-4 4c0 4-5 3-5 8 0 3.500 2.500 6 5.500 6 2 0 3.500-1 3.500-3 0 2 1.500 3 3.500 3 3 0 5.500-2.500 5.500-6 0-5-5-4-5-8a4 4 0 0 0-4-4Z', muldvarp: 'M3 17c0-6 4-11 9-11s9 5 9 11c0 1.500-1 2-2.500 2h-13C4 19 3 18.500 3 17Z', livvakt: 'M12 2.500 20 5.500V12c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V5.500Z', narr: 'M3 7l5 4 4-7 4 7 5-4-2 11H5ZM5 19.500h14V22H5Z', jeger: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 3.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600Z' };
 export const RoleIcon = ({ role, size = 14 }) => role === 'imposter'

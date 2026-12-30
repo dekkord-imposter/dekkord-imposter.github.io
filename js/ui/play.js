@@ -14,7 +14,7 @@ export const wordSize = (word, max = 3.1, min = 1.2) => {
 };
 
 /* ---------- ramme ---------- */
-export const Bars = ({ n, on }) => html`<div class="bars" aria-hidden="true">${Array.from({ length: n }, (_, i) => html`<i class=${i < on ? 'on' : ''} />`)}</div>`;
+export const Bars = ({ n, on }) => html`<div class="bars" aria-hidden="true">${Array.from({ length: n }, (_, i) => html`<i class=${i < on ? 'on' : ''} />`)}</div>`; // Den siste fylles mens skjermen kommer inn.
 export function Stage({ left, right, bars, foot, children, menu, k }) {
   return html`<div class="screen play" key=${k}>
     <header class="top"><span class="mono">${left}</span><div class="right"><span class="mono">${right}</span>${menu && html`<${IconButton} n="more" label=${t`Spillmeny`} cls="edge" onClick=${menu} />`}</div></header>
@@ -32,7 +32,7 @@ export function Timer({ clock, idle, onZero }) {
   useEffect(() => { if (clock && left <= 0 && !rang.current) { rang.current = true; sound('tid'); buzz([30, 50, 30]); onZero?.(); } if (left > 0) rang.current = false; }, [left <= 0, !!clock]);
   if (!clock) return html`<${Ring}>${idle}<//>`;
   return html`<div role="timer" aria-label=${left > 0 ? t`${Math.ceil(left / 1000)} sekunder igjen` : t`Tiden er ute`}><${Ring} total=${clock.total} left=${left}>
-    ${left > 0 ? html`<strong>${clockText(left)}</strong><span class="mono">${Math.ceil(left / 1000) > 60 ? t`Minutter` : clock.paused ? t`Pause` : t`Sekunder`}</span>` : html`<strong style="font-size:1.7rem;max-width:5em;text-align:center">${t`Tiden er ute`}</strong>`}<//></div>`;
+    ${left > 0 ? html`<strong key=${left <= 5000 ? Math.ceil(left / 1000) : 'tid'} class=${left <= 5000 && !clock.paused ? 'tikk' : ''}>${clockText(left)}</strong><span class="mono">${Math.ceil(left / 1000) > 60 ? t`Minutter` : clock.paused ? t`Pause` : t`Sekunder`}</span>` : html`<strong style="font-size:1.7rem;max-width:5em;text-align:center">${t`Tiden er ute`}</strong>`}<//></div>`;
 }
 export const localClock = t => t ? { total: t.total, paused: isPaused(t), left: now => timeLeft(t, now) } : null;
 
@@ -53,13 +53,13 @@ export function CardFace({ card }) {
 // Kortet åpnes etter 350 ms og lukkes i samme øyeblikk som fingeren slipper.
 export const HOLD_MS = 350;
 export function SecretCard({ name, getCard, seen, onOpen, onClose, foot, below, after = t`Du kan se kortet igjen før du går videre.` }) {
-  const [st, setSt] = useState('closed'), mode = db.settings.reveal, ref = useRef('closed'), timer = useRef(), auto = useRef();
+  const [st, setSt] = useState('closed'), mode = db.settings.reveal, ref = useRef('closed'), timer = useRef(), auto = useRef(), how = useRef('delt'); // delt: kortet kommer inn. lagt: det ble nettopp skjult.
   const to = s => { ref.current = s; setSt(s); };
   const close = () => {
     clearTimeout(timer.current); clearTimeout(auto.current);
     const was = ref.current; if (was === 'closed') return;
     to('closed');
-    if (was === 'open') { onClose?.(); sound('kort'); }
+    how.current = was === 'open' ? 'lagt' : ''; if (was === 'open') { onClose?.(); sound('kort'); }
   };
   const press = () => {
     if (ref.current !== 'closed') return;
@@ -84,14 +84,14 @@ export function SecretCard({ name, getCard, seen, onOpen, onClose, foot, below, 
   const open = st === 'open';
   return html`<div class=${cx('mid', open && 'isopen')} style="flex:1">
       <h1 class=${[...name].length > 12 ? 'long' : open || seen ? 'big' : 'huge'}>${name}</h1>
-      <div class="cardspot"><div class=${cx('flip', st === 'press' && 'press')} ...${hold}>${open ? html`<${CardFace} card=${getCard()} />` : html`<${CardBack} />`}</div></div>
+      <div class="cardspot"><div class=${cx('flip', st === 'press' ? 'press' : st === 'closed' && how.current)} ...${hold}>${open ? html`<${CardFace} card=${getCard()} />` : html`<${CardBack} />`}</div></div>
       <p class=${open ? '' : 'note'} style="min-height:1.5em;font-size:1rem">${open ? html`<b>${mode === 'hold' ? t`Slipp for å skjule` : t`Kortet skjules snart av seg selv`}</b>` : below}</p>
     </div>
     <div class="stack gap cardfoot">
       ${seen && html`<div key="next" class="later" style=${open || st === 'press' ? { visibility: 'hidden' } : null}>${foot}</div>`}
       ${mode === 'hold'
-        ? html`<button key="hold" type="button" class=${cx('btn', open ? 'open' : seen ? 'line' : 'main')} style="touch-action:none" ...${hold}><span>${open ? t`Kortet er åpent` : seen ? t`Hold for å se igjen` : t`Hold for å se`}</span></button>`
-        : html`<button key="tap" type="button" class=${cx('btn', open ? 'open' : seen ? 'line' : 'main')} onClick=${() => open ? close() : press()}><span>${open ? t`Skjul` : seen ? t`Vis igjen` : t`Vis`}</span></button>`}
+        ? html`<button key="hold" type="button" class=${cx('btn', open ? 'open' : seen ? 'line' : 'main', st === 'press' && 'lader')} style="touch-action:none" ...${hold}><span>${open ? t`Kortet er åpent` : seen ? t`Hold for å se igjen` : t`Hold for å se`}</span></button>`
+        : html`<button key="tap" type="button" class=${cx('btn', open ? 'open' : seen ? 'line' : 'main', st === 'press' && 'lader')} onClick=${() => open ? close() : press()}><span>${open ? t`Skjul` : seen ? t`Vis igjen` : t`Vis`}</span></button>`}
       ${open || seen ? html`<p class="note" style="text-align:center;min-height:48px;display:grid;place-items:center">${after}</p>`
         : html`<button type="button" class="btn quiet" onClick=${() => { close(); patch('settings', { reveal: mode === 'hold' ? 'trykk' : 'hold' }); }}>${mode === 'hold' ? t`Trykk for å vise i stedet` : t`Hold for å se i stedet`}</button>`}
     </div>`;
@@ -192,10 +192,10 @@ function Hint({ s, menu }) {
   const clock = localClock(s.timer), lastRound = s.votes.at(-1), ord = clean(text), warn = ord ? hintProblem(ord, s.hints.map(h => h.text)) : null;
   if (!s.step.ready && s.rules.simple) return html`<${Stage} left=${t`Runde ${s.round}`} right=${t`${n} spillere`} menu=${menu} foot=${html`<${Button} arrow onClick=${() => play('talk')}>${t`Alle har gitt hint`}<//>`}>
     <div class="mid"><p class="sub">${s.round === 1 ? t`Legg mobilen på bordet` : t`Ny runde, nye hint`}</p><${Avatar} p=${p} size="104" /><h1 class="big">${t`${p.name} begynner`}</h1><p>${t`Si ett ord hver, i denne rekkefølgen.`}${s.rules.category === 'offentlig' ? t` Kategorien er ${html`<b>${s.words.category}</b>`}.` : ''}</p>
-      <div class="crowd">${s.order.map(id => html`<span class="face" key=${id}><${Avatar} p=${player(s, id)} size="44" />${player(s, id).name}</span>`)}</div><p class="note">${countsLine(s)}.</p></div><//>`;
+      <div class="crowd trapp">${s.order.map(id => html`<span class="face" key=${id}><${Avatar} p=${player(s, id)} size="44" />${player(s, id).name}</span>`)}</div><p class="note">${countsLine(s)}.</p></div><//>`;
   if (!s.step.ready) return html`<${Stage} left=${t`Runde ${s.round}`} right=${t`${n} spillere`} menu=${menu} foot=${html`<${Button} arrow onClick=${() => play('begin')}>${t`Start runden`}<//>`}>
     <div class="mid"><h1 class="big">${s.round === 1 ? t`Legg mobilen midt på bordet` : t`Ny runde, nye hint`}</h1><p class="sub">${t`${html`<b>${p.name}</b>`} begynner.`}${s.rules.category === 'offentlig' ? t` Kategorien er ${html`<b>${s.words.category}</b>`}.` : ''}</p>
-      <div class="crowd" style="margin-top:8px">${s.order.map((id, k) => html`<span class="face" key=${id}><${Avatar} p=${player(s, id)} size=${k ? 44 : 58} />${player(s, id).name}</span>`)}</div>
+      <div class="crowd trapp" style="margin-top:8px">${s.order.map((id, k) => html`<span class="face" key=${id}><${Avatar} p=${player(s, id)} size=${k ? 44 : 58} />${player(s, id).name}</span>`)}</div>
       <p class="note">${s.round === 1 ? countsLine(s) + '.' : t`Alle beholder ordet sitt. Ingen hint kan gjentas.`}</p></div><//>`;
   return html`<${Stage} left=${t`Runde ${s.round}`} right=${t`Hint ${i + 1} av ${n}`} menu=${menu} bars=${html`<${Bars} n=${n} on=${i + 1} />`}
     foot=${html`<${Button} arrow onClick=${() => play('next', { pid, text: ord })}>${next ? t`Neste spiller` : t`Start diskusjon`}<//>
@@ -269,7 +269,7 @@ function Defense({ s, menu }) {
 }
 
 export function OutView({ s, p, role, foot, menu }) {
-  return html`<${Stage} left=${t`Runde ${s.round}`} right=${t`Ute`} menu=${menu} foot=${foot}><div class="mid reveal"><${Avatar} p=${p} size="112" /><h1 class="big">${t`${p.name} er ute`}</h1>
+  return html`<${Stage} left=${t`Runde ${s.round}`} right=${t`Ute`} menu=${menu} foot=${foot}><div class="mid reveal ute"><${Avatar} p=${p} size="112" /><h1 class="big">${t`${p.name} er ute`}</h1>
     ${role ? html`<span style="font-size:1.25rem"><${RoleChip} role=${role} /></span><p>${role === 'sivil' ? t`Dere stemte ut en av deres egne.` : t`Ordet er fortsatt hemmelig.`}</p>` : html`<p>${t`Rollen blir ikke vist før partiet er over.`}</p>`}</div><//>`;
 }
 const Out = ({ s, menu }) => html`<${OutView} s=${s} p=${player(s, s.step.pid)} role=${s.rules.revealRoles ? s.roles[s.step.pid] : null} menu=${menu} foot=${html`<${Button} arrow onClick=${() => play('next')}>${t`Fortsett`}<//>`} />`;

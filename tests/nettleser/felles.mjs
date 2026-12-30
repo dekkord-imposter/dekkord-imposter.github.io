@@ -31,7 +31,8 @@ export async function open(browser, url, { w = 390, h = 844, scale = 1, fix = FI
   page.btn = (name, opt = {}) => page.getByRole('button', { name, ...opt });
   page.tap = async (name, opt) => { await page.waitForFunction(() => !('laas' in document.documentElement.dataset)); await page.btn(name, opt).click(); };
   page.hold = async (fn, name = new RegExp('^' + page.T('Hold for å se'))) => {
-    await page.waitForFunction(() => !('laas' in document.documentElement.dataset));
+    // Fingeren treffer først når skjermen eller arket har stanset, som når et menneske holder på kortet.
+    await page.waitForFunction(() => !('laas' in document.documentElement.dataset) && !document.getAnimations().some(a => a.effect.target?.matches('.screen,.sheet')));
     const b = await page.btn(name).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     await page.locator('.face-up').waitFor(); const out = await fn?.(); await page.mouse.up(); return out;
   };

@@ -6,7 +6,7 @@ import { eitherBad, modeById, needsPair, resolveCounts, setupProblem } from './c
 import { buildCatalog, drawEach, drawWord, packIds, pool, reshuffle } from './core/words.js';
 import { addRecord, countGame, jokeIsNext, makeRecord, newSeries, seriesDone } from './core/evening.js';
 import { newId, random } from './core/rng.js';
-import { lockTaps, nav, sound, toast, buzz } from './ui/lib.js';
+import { lockTaps, nav, sound, toast, buzz, turn } from './ui/lib.js';
 
 // Egne pakker hører til språket de ble laget på, så et engelsk parti aldri får norske ord.
 export const inThisLang = p => (p.lang ?? 'nb') === lang();
@@ -85,7 +85,7 @@ export function play(type, extra = {}) {
   try {
     const game = act(live.game, { type, ...extra }, { now: Date.now(), rng: random });
     if (game.phase === 'resultat') { finish(game, live); return true; }
-    if (game.phase !== live.game.phase || game.n !== live.game.n) lockTaps();
+    if (game.phase !== live.game.phase || game.n !== live.game.n) { turn(type === 'back' ? 'bak' : 'frem'); lockTaps(); }
     set('live', { ...live, game, paused: false });
     return true;
   } catch (e) {

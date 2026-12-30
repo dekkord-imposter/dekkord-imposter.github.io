@@ -5,10 +5,14 @@ const root = document.documentElement, L = root.lang === 'en' ? 'en' : 'nb';
 const KEY = 'dekkord:1:lang', keep = l => { try { sessionStorage.setItem(KEY, JSON.stringify(l)); } catch { /* Sperret lagring: spillet spør selv. */ } }, chosen = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
 const rest = [...document.querySelectorAll('.skip, .hero, main, .app, footer')], lock = on => rest.forEach(e => { e.inert = on; });
 if (root.classList.contains('velg')) lock(true);
-for (const a of document.querySelectorAll('[data-lang]')) a.addEventListener('click', e => { keep(a.dataset.lang); if (a.dataset.lang === L) { e.preventDefault(); lock(false); root.classList.add('valgt'); setTimeout(() => root.classList.remove('velg', 'valgt'), 320); document.querySelector('h1').focus({ preventScroll: true }); } });
+for (const a of document.querySelectorAll('[data-lang]')) a.addEventListener('click', e => { keep(a.dataset.lang); a.classList.add('on'); if (a.dataset.lang === L) { e.preventDefault(); lock(false); root.classList.add('valgt'); setTimeout(() => root.classList.remove('velg', 'valgt'), 700); document.querySelector('h1').focus({ preventScroll: true }); } });
 for (const a of document.querySelectorAll('a[href$="spill.html"]')) a.addEventListener('click', () => keep(L)); // Spillet åpnes på samme språk som siden.
-addEventListener('pageshow', e => { if (e.persisted && L === 'nb' && chosen() === 'en') location.replace('en/'); else if (e.persisted && chosen() === L) { lock(false); root.classList.remove('velg'); } });
+addEventListener('pageshow', e => { if (e.persisted) for (const a of document.querySelectorAll('.lcard.on')) a.classList.remove('on'); if (e.persisted && L === 'nb' && chosen() === 'en') location.replace('en/'); else if (e.persisted && chosen() === L) { lock(false); root.classList.remove('velg'); } });
 const TEXT = { nb: { you: 'Du er ', none: 'Du har ikke fått noe ord.', word: 'Ditt ord ', let: 'Slipp for å skjule det', hold: 'Hold på kortet for å se det', more: 'Hold litt lenger', card: n => 'Kortet til ' + n }, en: { you: 'You are ', none: 'You didn’t get a word.', word: 'Your word ', let: 'Let go to hide it', hold: 'Hold the card to look at it', more: 'Hold a little longer', card: n => n + '’s card' } }[L];
+/* ---------- trykk ---------- */
+// En ring brer seg fra der fingeren traff, som i spillet.
+document.addEventListener('touchstart', () => {}, { passive: true }); // Uten denne reagerer ikke iPhone på :active.
+document.addEventListener('click', e => { const b = e.target.closest?.('.btn'); if (!b) return; const r = b.getBoundingClientRect(), mid = !e.detail; b.style.setProperty('--tx', (mid ? r.width / 2 : e.clientX - r.left) + 'px'); b.style.setProperty('--ty', (mid ? r.height / 2 : e.clientY - r.top) + 'px'); b.dataset.trykk = b.dataset.trykk === 'a' ? 'b' : 'a'; });
 const $ = id => document.getElementById(id), card = $('kort'), deck = card.parentElement, front = $('forside');
 
 /* ---------- prøvekortet ---------- */
@@ -42,7 +46,7 @@ function show() {
 function hide() {
   clearTimeout(timer); card.classList.remove('press'); if (!open) return;
   open = false; card.classList.remove('open'); card.setAttribute('aria-pressed', 'false'); turn++; if (turn % NAMES.length === 0) deal();
-  const next = NAMES[turn % NAMES.length]; $('tur').querySelector('b').textContent = next; card.querySelector('.sr').textContent = TEXT.card(next); $('hjelp').textContent = TEXT.hold;
+  const next = NAMES[turn % NAMES.length]; const who = $('tur').querySelector('b'); who.textContent = next; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) who.animate?.([{ transform: 'translateX(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }); card.querySelector('.sr').textContent = TEXT.card(next); $('hjelp').textContent = TEXT.hold;
   setTimeout(() => { if (!open) front.replaceChildren(); }, 380);
 }
 const press = () => { if (open) return; clearTimeout(timer); pressedAt = performance.now(); card.classList.add('press'); timer = setTimeout(show, 220); };

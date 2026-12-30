@@ -1,4 +1,4 @@
-import { html, cx, useState, Button, Screen, Toggle, Choice, Sheet, nav, ask, toast, sound, buzz } from './lib.js';
+import { html, cx, useState, Button, Screen, Toggle, Choice, Sheet, nav, ask, toast, sound, buzz, spread } from './lib.js';
 import { CardBack, Icon, Mark } from './art.js';
 import { Groups } from './setup.js';
 import { chooseLang, db, patch, wipe, persistent } from '../store.js';
@@ -6,7 +6,7 @@ import { LANGS, lang, say, t } from '../core/lang.js';
 import { connect } from '../net.js';
 import { install } from '../install.js';
 
-export const VERSION = '1.7';
+export const VERSION = '1.8';
 export const THEMES = [['midnatt', 'Midnatt', 'Dyp fiolett og lavendel'], ['nordlys', 'Nordlys', 'Mørk sjøgrønn og mint'], ['papir', 'Papir', 'Varme lyse flater og svart blekk']];
 export function applySettings() {
   const s = db.settings, d = document.documentElement;
@@ -26,7 +26,7 @@ export function Settings() {
     <h2 class="sec" style="margin-top:4px">${lang() === 'nb' ? 'Språk / Language' : 'Language / Språk'}</h2>
     <div class="panel"><${Choice} quiet label=${lang() === 'nb' ? 'Språk / Language' : 'Language / Språk'} value=${lang()} options=${LANGS} onChange=${l => { if (l !== lang()) { chooseLang(l); applySettings(); if (db.net) connect(); } }} /></div>
     <h2 class="sec">${t`Tema`}</h2>
-    <div class="themepick" role="radiogroup" aria-label=${t`Tema`}>${THEMES.map(([id, n, sub]) => html`<button type="button" class="pick" role="radio" data-theme=${id} aria-checked=${s.theme === id ? 'true' : 'false'} onClick=${() => { put({ theme: id }); buzz(8); }}><${CardBack} /><b>${say(n)}<small>${say(sub)}</small></b><span class="tick"><${Icon} n="check" size="15" /></span></button>`)}</div>
+    <div class="themepick" role="radiogroup" aria-label=${t`Tema`}>${THEMES.map(([id, n, sub]) => html`<button type="button" class="pick" role="radio" data-theme=${id} aria-checked=${s.theme === id ? 'true' : 'false'} onClick=${e => { buzz(8); if (s.theme !== id) spread(e, () => { put({ theme: id }); applySettings(); }); }}><${CardBack} /><b>${say(n)}<small>${say(sub)}</small></b><span class="tick"><${Icon} n="check" size="15" /></span></button>`)}</div>
     <h2 class="sec">${t`Kort`}</h2>
     <div class="panel"><${Choice} label=${t`Slik åpnes kortet`} value=${s.reveal} options=${[['hold', t`Hold inne`], ['trykk', t`Trykk`]]} onChange=${v => put({ reveal: v })} />
       ${s.reveal === 'trykk' && html`<${Choice} label=${t`Skjul kortet etter`} value=${s.autoClose} options=${[4, 6, 10, 15].map(v => [v, t`${v} sek`])} onChange=${v => put({ autoClose: v })} />`}</div>
@@ -35,7 +35,7 @@ export function Settings() {
       <${Toggle} label=${t`Vibrasjon`} sub=${'vibrate' in navigator ? t`Lik for alle kort, uansett rolle.` : t`Denne enheten lar ikke nettsider vibrere.`} disabled=${!('vibrate' in navigator)} on=${s.vibrate && 'vibrate' in navigator} onChange=${v => { put({ vibrate: v }); if (v) buzz(30); }} />
       <${Toggle} label=${t`Hold skjermen våken`} sub=${'wakeLock' in navigator ? t`Mens et parti er i gang.` : t`Støttes ikke på denne enheten.`} disabled=${!('wakeLock' in navigator)} on=${s.awake && 'wakeLock' in navigator} onChange=${v => put({ awake: v })} />
       <${Toggle} label=${t`Stor tekst`} on=${s.big} onChange=${v => put({ big: v })} />
-      <${Toggle} label=${t`Mindre bevegelse`} sub=${t`Kortene bytter side uten animasjon.`} on=${s.calm} onChange=${v => put({ calm: v })} /></div>
+      <${Toggle} label=${t`Mindre bevegelse`} sub=${t`Slår av animasjonene.`} on=${s.calm} onChange=${v => put({ calm: v })} /></div>
     <h2 class="sec">${t`Appen`}</h2>
     ${inst !== 'skjult' && html`<${InstallCard} inst=${inst} />`}
     <div class="stack gap" style="margin-top:10px"><${Button} kind="line" onClick=${() => nav.go('regler')}>${t`Slik spiller dere`}<//><${Button} kind="line" onClick=${() => setGs(true)}>${t`Gjenger`}<//>

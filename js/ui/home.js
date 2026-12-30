@@ -5,11 +5,12 @@ import { t } from '../core/lang.js';
 import { modeById } from '../core/rules.js';
 import { activeSeries, startLocal, startProblem } from '../local.js';
 
+// Hold på bunken for å vippe den. Et kort trykk stokker: det øverste kortet går bakerst.
 function Deck() {
-  const [held, hold] = useState(false);
-  const off = () => hold(false);
-  return html`<div class=${cx('deck', held && 'held')} onPointerDown=${() => { hold(true); buzz(8); }} onPointerUp=${off} onPointerLeave=${off} onPointerCancel=${off} onContextMenu=${e => e.preventDefault()}>
-    <${CardBack} tone="c" cls="c" /><${CardBack} tone="b" cls="b" /><${CardBack} tone="a" cls="a" />
+  const [held, hold] = useState(false), [n, setN] = useState(0), at = useRef(0);
+  const off = () => hold(false), up = () => { if (held && performance.now() - at.current < 260) { setN(n + 1); sound('kort'); } off(); };
+  return html`<div class=${cx('deck', held && 'held')} onPointerDown=${() => { at.current = performance.now(); hold(true); buzz(8); }} onPointerUp=${up} onPointerLeave=${off} onPointerCancel=${off} onContextMenu=${e => e.preventDefault()}>
+    ${['c', 'b', 'a'].map((tone, i) => { const p = (i + n) % 3; return html`<${CardBack} key=${tone} tone=${tone} cls=${cx('cba'[p], n > 0 && (p === 0 ? 'bakerst' : p === 2 && 'oppdaget'))} />`; })}
     <${Star} x="9%" y="6%" s=".95" /><${Star} x="83%" y="12%" s=".45" color="var(--head)" /><${Star} x="91%" y="70%" s=".62" color="var(--r-sivil)" />
   </div>`;
 }
@@ -66,11 +67,12 @@ const scenes = () => [
 export function How({ first }) {
   const [i, go] = useState(0);
   const end = () => { set('seenHow', true); if (first) nav.swap(db.draft.players.length >= 3 ? 'oppsett' : 'spillere'); else nav.back(); };
-  const SCENES = scenes(), [title, text, art] = SCENES[i], x0 = useRef(0);
+  const SCENES = scenes(), [title, text, art] = SCENES[i], x0 = useRef(0), was = useRef(0), way = useRef('');
+  if (i !== was.current) { way.current = i > was.current ? 'frem' : 'bak'; was.current = i; }
   const step = d => { const n = i + d; if (n >= 0 && n < 3) { go(n); sound('trykk'); } };
   return html`<${Screen} title=${t`Slik spiller dere`} onBack=${() => i ? go(i - 1) : nav.back()} right=${html`<button type="button" class="btn quiet" onClick=${end}>${first ? t`Hopp over` : t`Lukk`}</button>`}
     foot=${html`<div class="dots" aria-label=${t`Side ${i + 1} av 3`}>${SCENES.map((_, k) => html`<i class=${k === i ? 'on' : ''} />`)}</div><${Button} arrow onClick=${() => i < 2 ? go(i + 1) : end()}>${i < 2 ? t`Neste` : first ? t`Legg til spillere` : t`Ferdig`}<//>`}>
     <div class="stack" style="min-height:100%" onPointerDown=${e => { x0.current = e.clientX; }} onPointerUp=${e => { const d = e.clientX - x0.current; if (Math.abs(d) > 60) step(d < 0 ? 1 : -1); }}>
-      <div class="how" key=${i}><div class="scene">${art}</div><h2>${title}</h2><p class="lead">${text}</p></div></div>
+      <div class=${cx('how', way.current)} key=${i}><div class="scene">${art}</div><h2>${title}</h2><p class="lead">${text}</p></div></div>
   <//>`;
 }
